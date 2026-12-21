@@ -199,7 +199,7 @@ class AuthTenantSecurityAuditTest extends WorkoraIntegrationTest {
     }
 
     @Test
-    void passwordResetRevokesRefreshTokensButExistingAccessTokenLastsUntilExpiry() throws Exception {
+    void passwordResetRevokesRefreshTokensAndExistingAccessTokens() throws Exception {
         JsonNode session = bootstrap("Reset Co", "Owner P", "reset-owner@example.com", "ChangeMe_123");
         String access = session.path("accessToken").asText();
         MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
@@ -243,7 +243,7 @@ class AuthTenantSecurityAuditTest extends WorkoraIntegrationTest {
                                 """))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + access))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -371,11 +371,8 @@ class AuthTenantSecurityAuditTest extends WorkoraIntegrationTest {
         for (Future<Integer> result : results) {
             statuses.add(result.get());
         }
-        long successes = statuses.stream().filter(code -> code == 200).count();
-        assertTrue(successes >= 1, "At least one concurrent refresh should complete");
-        // A second success means the same refresh cookie minted two sessions.
-        // That race is recorded in the Phase 0 security audit.
-        assertTrue(successes <= 2);
+        assertEquals(1, statuses.stream().filter(code -> code == 200).count());
+        assertEquals(1, statuses.stream().filter(code -> code == 401).count());
     }
 
     private void assertRole(String token, boolean canWriteCompany, boolean canManageMembers, boolean canReadAudit)

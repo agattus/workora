@@ -1,4 +1,7 @@
 spring:
+  task:
+    scheduling:
+      enabled: false
   datasource:
     url: ${WORKORA_TEST_DATASOURCE_URL:jdbc:postgresql://localhost:5432/workora_test}
     username: ${WORKORA_TEST_DATASOURCE_USERNAME:workora}
