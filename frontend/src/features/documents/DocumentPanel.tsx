@@ -17,7 +17,7 @@ interface UploadItem {
   done: boolean
 }
 
-export function DocumentPanel({ entityType, entityId }: { entityType: 'PROJECT' | 'CONTRACT'; entityId: string }) {
+export function DocumentPanel({ entityType, entityId }: { entityType: 'PROJECT' | 'CONTRACT' | 'SITE'; entityId: string }) {
   const { hasPermission } = useAuth()
   const canRead = hasPermission('documents:read')
   const canWrite = hasPermission('documents:write')

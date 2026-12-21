@@ -9,7 +9,7 @@ describe('navigation', () => {
       'Projects',
       'Contracts',
       'Workforce',
-      'Site Operations',
+      'Sites',
       'Inventory',
       'Procurement',
       'Finance',
@@ -25,7 +25,6 @@ describe('navigation', () => {
     const comingSoon = primaryNav.filter((item) => item.comingSoon).map((item) => item.label)
     expect(comingSoon).toEqual([
       'Workforce',
-      'Site Operations',
       'Inventory',
       'Procurement',
       'Finance',
@@ -38,5 +37,7 @@ describe('navigation', () => {
     expect(primaryNav.find((item) => item.label === 'Settings')?.permission).toBe('company:read')
     expect(primaryNav.find((item) => item.label === 'Projects')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Contracts')?.permission).toBe('contracts:read')
+    expect(primaryNav.find((item) => item.label === 'Sites')?.permission).toBe('sites:read')
+    expect(primaryNav.find((item) => item.label === 'Sites')?.comingSoon).toBeUndefined()
   })
 })
