@@ -45,7 +45,7 @@ public class InvitationService {
     private final TokenHasher tokenHasher;
     private final PasswordEncoder passwordEncoder;
     private final WorkoraProperties properties;
-    private final MailOutboxService mailOutboxService;
+    private final MailDeliveryService mailDeliveryService;
     private final AuditService auditService;
     private final AuthService authService;
     private final Clock clock;
@@ -60,7 +60,7 @@ public class InvitationService {
             TokenHasher tokenHasher,
             PasswordEncoder passwordEncoder,
             WorkoraProperties properties,
-            MailOutboxService mailOutboxService,
+            MailDeliveryService mailDeliveryService,
             AuditService auditService,
             AuthService authService,
             Clock clock
@@ -74,17 +74,18 @@ public class InvitationService {
         this.tokenHasher = tokenHasher;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
-        this.mailOutboxService = mailOutboxService;
+        this.mailDeliveryService = mailDeliveryService;
         this.auditService = auditService;
         this.authService = authService;
         this.clock = clock;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<MemberDtos.InvitationResponse> list() {
         UUID tenantId = TenantContext.requireTenantId();
+        invitationRepository.expirePending(clock.instant());
         return invitationRepository.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
-                .map(invitation -> toResponse(invitation, null))
+                .map(invitation -> toResponse(invitation, null, deliveryMessage(invitation.getDeliveryStatus())))
                 .toList();
     }
 
@@ -100,6 +101,7 @@ public class InvitationService {
                 .ifPresent(existing -> {
                     throw ApiException.conflict("ALREADY_MEMBER", "That person is already a member of this company");
                 });
+        invitationRepository.expirePending(clock.instant());
         invitationRepository.findByTenantIdAndEmailIgnoreCaseAndStatus(actor.tenantId(), email, InvitationStatus.PENDING)
                 .ifPresent(existing -> {
                     throw ApiException.conflict("INVITE_PENDING", "A pending invitation already exists for that email");
@@ -115,15 +117,38 @@ public class InvitationService {
                 role,
                 tokenHasher.hash(raw),
                 actor.userId(),
+                actor.fullName(),
                 now.plus(Duration.ofHours(properties.getInvitations().getTtlHours())),
                 now
         ));
-        String link = properties.getPublicAppUrl() + "/invite/" + raw;
-        mailOutboxService.write(email, "You are invited to Workora",
-                "You have been invited to join a company on Workora.\n\n" + link);
+        MailDeliveryService.DeliveryResult delivery = sendInvite(invitation, raw);
         auditService.record("MEMBER_INVITED", "invitation", invitation.getId(), Map.of("email", email, "role", role.getCode().name()));
-        String developmentLink = properties.getInvitations().isExposeLink() ? link : null;
-        return toResponse(invitation, developmentLink);
+        String developmentLink = properties.getInvitations().isExposeLink() ? properties.getPublicAppUrl() + "/invite/" + raw : null;
+        return toResponse(invitation, developmentLink, delivery.message());
+    }
+
+    @Transactional
+    public MemberDtos.InvitationResponse resend(UUID invitationId) {
+        UUID tenantId = TenantContext.requireTenantId();
+        Invitation invitation = invitationRepository.findByIdAndTenantId(invitationId, tenantId)
+                .orElseThrow(() -> ApiException.notFound("Invitation not found"));
+        Instant now = clock.instant();
+        if (invitation.getStatus() == InvitationStatus.PENDING && !invitation.getExpiresAt().isAfter(now)) {
+            invitation.markExpired(now);
+        }
+        if (invitation.getStatus() != InvitationStatus.PENDING && invitation.getStatus() != InvitationStatus.EXPIRED) {
+            throw ApiException.badRequest("INVITE_NOT_RESENDABLE", "Only pending or expired invitations can be resent");
+        }
+        String raw = tokenHasher.newToken();
+        invitation.rotateToken(
+                tokenHasher.hash(raw),
+                now.plus(Duration.ofHours(properties.getInvitations().getTtlHours())),
+                now
+        );
+        MailDeliveryService.DeliveryResult delivery = sendInvite(invitation, raw);
+        auditService.record("INVITATION_RESENT", "invitation", invitation.getId(), Map.of("email", invitation.getEmail()));
+        String developmentLink = properties.getInvitations().isExposeLink() ? properties.getPublicAppUrl() + "/invite/" + raw : null;
+        return toResponse(invitation, developmentLink, delivery.message());
     }
 
     @Transactional
@@ -131,16 +156,20 @@ public class InvitationService {
         UUID tenantId = TenantContext.requireTenantId();
         Invitation invitation = invitationRepository.findByIdAndTenantId(invitationId, tenantId)
                 .orElseThrow(() -> ApiException.notFound("Invitation not found"));
+        Instant now = clock.instant();
+        if (invitation.getStatus() == InvitationStatus.PENDING && !invitation.getExpiresAt().isAfter(now)) {
+            invitation.markExpired(now);
+        }
         if (invitation.getStatus() != InvitationStatus.PENDING) {
             throw ApiException.badRequest("INVITE_NOT_PENDING", "Only pending invitations can be revoked");
         }
-        invitation.revoke(clock.instant());
+        invitation.revoke(now);
         auditService.record("INVITATION_REVOKED", "invitation", invitation.getId(), Map.of());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public MemberDtos.InvitationPreview preview(String token) {
-        Invitation invitation = requirePending(token);
+        Invitation invitation = requirePending(token, false);
         String companyName = companyRepository.findByTenantId(invitation.getTenantId())
                 .map(company -> company.getDisplayName())
                 .orElseGet(() -> tenantRepository.findById(invitation.getTenantId()).map(t -> t.getName()).orElse("Company"));
@@ -157,7 +186,7 @@ public class InvitationService {
     @Transactional
     public AuthDtos.TokenResponse accept(MemberDtos.AcceptInvitationRequest request, HttpServletRequest httpRequest,
                                          HttpServletResponse response) {
-        Invitation invitation = requirePending(request.token());
+        Invitation invitation = requirePending(request.token(), true);
         Instant now = clock.instant();
         UserAccount user = userAccountRepository.findByEmailIgnoreCase(invitation.getEmail()).orElse(null);
         if (user == null) {
@@ -173,8 +202,8 @@ public class InvitationService {
                     null,
                     now
             ));
-        } else if (!user.isActive()) {
-            throw ApiException.forbidden("This account is disabled");
+        } else {
+            authenticateExistingAccount(user, invitation, request.password());
         }
         Membership existing = membershipRepository.findByTenantIdAndUserId(invitation.getTenantId(), user.getId()).orElse(null);
         Membership membership;
@@ -196,8 +225,41 @@ public class InvitationService {
         return authService.issueSession(user, membership, httpRequest, response);
     }
 
-    private Invitation requirePending(String token) {
-        Invitation invitation = invitationRepository.findByTokenHash(tokenHasher.hash(token))
+    private void authenticateExistingAccount(UserAccount user, Invitation invitation, String password) {
+        if (!user.isActive()) {
+            throw ApiException.forbidden("This account is disabled");
+        }
+        if (!user.getEmail().equalsIgnoreCase(invitation.getEmail())) {
+            throw ApiException.forbidden("This invitation does not match the account email");
+        }
+        TenantContext.Snapshot current = TenantContext.current();
+        if (current != null) {
+            if (!current.email().equalsIgnoreCase(invitation.getEmail()) || !current.userId().equals(user.getId())) {
+                throw ApiException.forbidden("Sign in with the invited email address to accept this invitation");
+            }
+            return;
+        }
+        if (password == null || password.isBlank() || !passwordEncoder.matches(password, user.getPasswordHash())) {
+            throw ApiException.unauthorized("Sign in or enter the existing account password to accept this invitation");
+        }
+    }
+
+    private MailDeliveryService.DeliveryResult sendInvite(Invitation invitation, String raw) {
+        String link = properties.getPublicAppUrl() + "/invite/" + raw;
+        return mailDeliveryService.deliver(
+                invitation.getTenantId(),
+                invitation.getId(),
+                invitation.getEmail(),
+                "You are invited to Workora",
+                "You have been invited to join a company on Workora.\n\n" + link
+        );
+    }
+
+    private Invitation requirePending(String token, boolean lock) {
+        String hash = tokenHasher.hash(token);
+        Invitation invitation = (lock
+                ? invitationRepository.findByTokenHashForUpdate(hash)
+                : invitationRepository.findByTokenHash(hash))
                 .orElseThrow(() -> ApiException.badRequest("INVALID_TOKEN", "Invitation is invalid or expired"));
         Instant now = clock.instant();
         if (invitation.getStatus() == InvitationStatus.PENDING && !invitation.getExpiresAt().isAfter(now)) {
@@ -209,7 +271,7 @@ public class InvitationService {
         return invitation;
     }
 
-    private MemberDtos.InvitationResponse toResponse(Invitation invitation, String developmentLink) {
+    private MemberDtos.InvitationResponse toResponse(Invitation invitation, String developmentLink, String deliveryMessage) {
         return new MemberDtos.InvitationResponse(
                 invitation.getId(),
                 invitation.getEmail(),
@@ -217,7 +279,20 @@ public class InvitationService {
                 invitation.getStatus(),
                 invitation.getExpiresAt(),
                 invitation.getCreatedAt(),
+                invitation.getInvitedByName(),
+                invitation.getDeliveryStatus(),
+                deliveryMessage,
                 developmentLink
         );
+    }
+
+    private String deliveryMessage(String status) {
+        return switch (status) {
+            case "SENT" -> "Invitation email sent.";
+            case "OUTBOX" -> "Invitation saved to the local mail outbox. It was not emailed.";
+            case "FAILED" -> "Email delivery failed and will be retried.";
+            case "NOT_CONFIGURED" -> "Production invitations cannot be delivered because SMTP is not configured.";
+            default -> "Invitation delivery is pending.";
+        };
     }
 }

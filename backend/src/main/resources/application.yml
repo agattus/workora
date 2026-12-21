@@ -81,7 +81,15 @@ workora:
       secret-key: ${WORKORA_S3_SECRET_KEY:}
       path-style: ${WORKORA_S3_PATH_STYLE:true}
   mail:
+    provider: ${WORKORA_MAIL_PROVIDER:outbox}
     outbox-dir: ${WORKORA_MAIL_OUTBOX_DIR:./var/mail-outbox}
+    smtp:
+      host: ${WORKORA_SMTP_HOST:}
+      port: ${WORKORA_SMTP_PORT:587}
+      username: ${WORKORA_SMTP_USERNAME:}
+      password: ${WORKORA_SMTP_PASSWORD:}
+      from: ${WORKORA_SMTP_FROM:}
+      starttls: ${WORKORA_SMTP_STARTTLS:true}
   public-app-url: ${WORKORA_PUBLIC_APP_URL:http://localhost:5173}
   rate-limit:
     auth-requests-per-minute: 20

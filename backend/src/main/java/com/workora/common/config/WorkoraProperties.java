@@ -270,7 +270,17 @@ public class WorkoraProperties {
     }
 
     public static class Mail {
+        private String provider = "outbox";
         private String outboxDir = "./var/mail-outbox";
+        private final Smtp smtp = new Smtp();
+
+        public String getProvider() {
+            return provider;
+        }
+
+        public void setProvider(String provider) {
+            this.provider = provider;
+        }
 
         public String getOutboxDir() {
             return outboxDir;
@@ -278,6 +288,67 @@ public class WorkoraProperties {
 
         public void setOutboxDir(String outboxDir) {
             this.outboxDir = outboxDir;
+        }
+
+        public Smtp getSmtp() {
+            return smtp;
+        }
+
+        public static class Smtp {
+            private String host;
+            private int port = 587;
+            private String username;
+            private String password;
+            private String from;
+            private boolean starttls = true;
+
+            public String getHost() {
+                return host;
+            }
+
+            public void setHost(String host) {
+                this.host = host;
+            }
+
+            public int getPort() {
+                return port;
+            }
+
+            public void setPort(int port) {
+                this.port = port;
+            }
+
+            public String getUsername() {
+                return username;
+            }
+
+            public void setUsername(String username) {
+                this.username = username;
+            }
+
+            public String getPassword() {
+                return password;
+            }
+
+            public void setPassword(String password) {
+                this.password = password;
+            }
+
+            public String getFrom() {
+                return from;
+            }
+
+            public void setFrom(String from) {
+                this.from = from;
+            }
+
+            public boolean isStarttls() {
+                return starttls;
+            }
+
+            public void setStarttls(boolean starttls) {
+                this.starttls = starttls;
+            }
         }
     }
 

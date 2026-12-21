@@ -24,7 +24,8 @@ public final class MemberDtos {
             String phone,
             RoleCode role,
             MembershipStatus status,
-            Instant createdAt
+            Instant createdAt,
+            boolean lastActiveOwner
     ) {
     }
 
@@ -47,6 +48,9 @@ public final class MemberDtos {
             InvitationStatus status,
             Instant expiresAt,
             Instant createdAt,
+            String invitedByName,
+            String deliveryStatus,
+            String deliveryMessage,
             String developmentLink
     ) {
     }

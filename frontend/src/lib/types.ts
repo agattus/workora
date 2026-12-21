@@ -85,6 +85,7 @@ export interface Member {
   role: RoleCode
   status: MembershipStatus
   createdAt: string
+  lastActiveOwner: boolean
 }
 
 export interface Invitation {
@@ -94,6 +95,9 @@ export interface Invitation {
   status: InvitationStatus
   expiresAt: string
   createdAt: string
+  invitedByName: string
+  deliveryStatus: string
+  deliveryMessage: string | null
   developmentLink: string | null
 }
 

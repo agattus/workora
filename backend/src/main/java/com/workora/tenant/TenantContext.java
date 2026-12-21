@@ -17,6 +17,10 @@ public final class TenantContext {
         HOLDER.set(snapshot);
     }
 
+    public static Snapshot current() {
+        return HOLDER.get();
+    }
+
     public static Snapshot require() {
         Snapshot snapshot = HOLDER.get();
         if (snapshot == null) {

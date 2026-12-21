@@ -56,7 +56,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final TokenHasher tokenHasher;
     private final AuditService auditService;
-    private final MailOutboxService mailOutboxService;
+    private final MailDeliveryService mailDeliveryService;
     private final Clock clock;
 
     public AuthService(
@@ -72,7 +72,7 @@ public class AuthService {
             JwtService jwtService,
             TokenHasher tokenHasher,
             AuditService auditService,
-            MailOutboxService mailOutboxService,
+            MailDeliveryService mailDeliveryService,
             Clock clock
     ) {
         this.properties = properties;
@@ -87,7 +87,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.tokenHasher = tokenHasher;
         this.auditService = auditService;
-        this.mailOutboxService = mailOutboxService;
+        this.mailDeliveryService = mailDeliveryService;
         this.clock = clock;
     }
 
@@ -224,7 +224,7 @@ public class AuthService {
                     now
             ));
             String link = properties.getPublicAppUrl() + "/reset-password/" + raw;
-            mailOutboxService.write(email, "Reset your Workora password",
+            mailDeliveryService.deliver(null, null, email, "Reset your Workora password",
                     "Use this link to reset your password. It expires in "
                             + properties.getPasswordReset().getTtlMinutes() + " minutes.\n\n" + link);
             auditService.record(null, user.getId(), "PASSWORD_RESET_REQUESTED", "user", user.getId(), Map.of());
