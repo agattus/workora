@@ -20,6 +20,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Query("select t from RefreshToken t where t.tokenHash = :tokenHash")
     Optional<RefreshToken> findByTokenHashForUpdate(@Param("tokenHash") String tokenHash);
 
+    @Query(value = "select * from refresh_tokens where token_hash = :tokenHash for update skip locked", nativeQuery = true)
+    Optional<RefreshToken> findByTokenHashSkipLocked(@Param("tokenHash") String tokenHash);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update RefreshToken t set t.revokedAt = :now where t.userId = :userId and t.revokedAt is null")
     int revokeAllForUser(@Param("userId") UUID userId, @Param("now") Instant now);

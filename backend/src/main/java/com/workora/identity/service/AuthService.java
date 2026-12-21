@@ -161,12 +161,19 @@ public class AuthService {
         if (raw == null) {
             throw ApiException.unauthorized("Refresh token is missing");
         }
-        Instant now = clock.instant();
-        RefreshToken stored = refreshTokenRepository.findByTokenHashForUpdate(tokenHasher.hash(raw))
+        String tokenHash = tokenHasher.hash(raw);
+        RefreshToken unlocked = refreshTokenRepository.findByTokenHashSkipLocked(tokenHash).orElse(null);
+        boolean waitedForInFlightRotation = unlocked == null;
+        RefreshToken stored = unlocked != null
+                ? unlocked
+                : refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> ApiException.unauthorized("Refresh token is invalid"));
+        Instant now = clock.instant();
         if (stored.wasConsumed()) {
-            refreshTokenFamilyService.revokeFamily(stored.getFamilyId(), now);
-            auditService.record(null, stored.getUserId(), "REFRESH_TOKEN_REUSE", "user", stored.getUserId(), Map.of());
+            if (!waitedForInFlightRotation) {
+                refreshTokenFamilyService.revokeFamily(stored.getFamilyId(), now);
+                auditService.record(null, stored.getUserId(), "REFRESH_TOKEN_REUSE", "user", stored.getUserId(), Map.of());
+            }
             throw ApiException.unauthorized("Refresh token is invalid");
         }
         if (!stored.isActive(now)) {
