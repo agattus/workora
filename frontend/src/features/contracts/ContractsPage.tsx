@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui/card'
 import { ApiClientError, apiFetchPage } from '../../lib/api'
 import type { ContractRecord } from '../../lib/types'
+import { ContractDateLine } from '../operations/ContractDateLine'
 import { ErrorText, Notice } from '../operations/fields'
 
 export function ContractsPage() {
@@ -33,6 +34,7 @@ export function ContractsPage() {
             <h2 className="font-medium"><Link className="hover:underline" to={`/app/projects/${contract.projectId}`}>{contract.projectName}</Link></h2>
             <p className="text-sm text-slate-600">{contract.projectNumber} · {contract.contractType}</p>
             <p className="text-sm text-slate-600">{contract.currency} {contract.originalValue} original · {contract.revisedValue} revised · {contract.status}</p>
+            <ContractDateLine awardDate={contract.awardDate} commencementDate={contract.commencementDate} completionDate={contract.completionDate} />
           </Card>
         ))}
       </div>
