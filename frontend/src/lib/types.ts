@@ -212,3 +212,24 @@ export interface ContractRecord {
   updatedAt: string
   version: number
 }
+
+export interface DocumentRecord {
+  id: string
+  originalFilename: string
+  contentType: string
+  sizeBytes: number
+  category: string
+  entityType: string
+  entityId: string
+  uploadedByName: string
+  uploadedAt: string
+  status: string
+  scanStatus: string
+  versionNumber: number
+}
+
+export interface DocumentConfig {
+  maxBytes: number
+  allowedExtensions: string[]
+  scanDisclaimer: string
+}

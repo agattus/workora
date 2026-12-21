@@ -11,9 +11,12 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
+import java.io.InputStream;
 import java.net.URI;
 import java.util.UUID;
 
@@ -43,19 +46,23 @@ public class S3ObjectStorage implements ObjectStorage {
     }
 
     @Override
-    public String put(UUID tenantId, String category, String fileName, byte[] body, String contentType) {
-        String key = tenantId + "/" + category + "/" + UUID.randomUUID() + "-" + ObjectKeys.safeFileName(fileName);
-        ObjectKeys.requireTenant(tenantId, key);
-        client.putObject(PutObjectRequest.builder().bucket(bucket).key(key).contentType(contentType).build(),
-                RequestBody.fromBytes(body));
-        return key;
+    public String allocateKey(UUID tenantId, String category, String fileName) {
+        return ObjectKeys.allocate(tenantId, category, fileName);
     }
 
     @Override
-    public byte[] get(UUID tenantId, String objectKey) {
+    public void put(UUID tenantId, String objectKey, InputStream body, long contentLength, String contentType) {
+        String key = ObjectKeys.requireTenant(tenantId, objectKey);
+        client.putObject(
+                PutObjectRequest.builder().bucket(bucket).key(key).contentType(contentType).contentLength(contentLength).build(),
+                RequestBody.fromInputStream(body, contentLength));
+    }
+
+    @Override
+    public InputStream open(UUID tenantId, String objectKey) {
         String key = ObjectKeys.requireTenant(tenantId, objectKey);
         try {
-            return client.getObjectAsBytes(GetObjectRequest.builder().bucket(bucket).key(key).build()).asByteArray();
+            return client.getObject(GetObjectRequest.builder().bucket(bucket).key(key).build());
         } catch (NoSuchKeyException ex) {
             throw new IllegalStateException("Stored file is missing", ex);
         }
@@ -65,6 +72,22 @@ public class S3ObjectStorage implements ObjectStorage {
     public void delete(UUID tenantId, String objectKey) {
         String key = ObjectKeys.requireTenant(tenantId, objectKey);
         client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+    }
+
+    @Override
+    public boolean exists(UUID tenantId, String objectKey) {
+        String key = ObjectKeys.requireTenant(tenantId, objectKey);
+        try {
+            client.headObject(HeadObjectRequest.builder().bucket(bucket).key(key).build());
+            return true;
+        } catch (NoSuchKeyException ex) {
+            return false;
+        } catch (S3Exception ex) {
+            if (ex.statusCode() == 404) {
+                return false;
+            }
+            throw ex;
+        }
     }
 
     private boolean isBlank(String value) {

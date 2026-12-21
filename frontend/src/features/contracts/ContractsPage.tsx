@@ -30,7 +30,9 @@ export function ContractsPage() {
       <div className="grid gap-3">
         {contracts.data?.data.map((contract) => (
           <Card key={contract.id}>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{contract.contractNumber} · Rev {contract.revisionNumber}</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              <Link className="hover:underline" to={`/app/contracts/${contract.id}`}>{contract.contractNumber} · Rev {contract.revisionNumber}</Link>
+            </p>
             <h2 className="font-medium"><Link className="hover:underline" to={`/app/projects/${contract.projectId}`}>{contract.projectName}</Link></h2>
             <p className="text-sm text-slate-600">{contract.projectNumber} · {contract.contractType}</p>
             <p className="text-sm text-slate-600">{contract.currency} {contract.originalValue} original · {contract.revisedValue} revised · {contract.status}</p>

@@ -9,6 +9,15 @@ public final class ObjectKeys {
     private ObjectKeys() {
     }
 
+    public static String allocate(UUID tenantId, String category, String fileName) {
+        String safeCategory = category == null ? "documents" : category.replaceAll("[^A-Za-z0-9_-]", "");
+        if (safeCategory.isBlank()) {
+            safeCategory = "documents";
+        }
+        String key = tenantId + "/" + safeCategory + "/" + UUID.randomUUID() + "-" + safeFileName(fileName);
+        return requireTenant(tenantId, key);
+    }
+
     public static String requireTenant(UUID tenantId, String objectKey) {
         String prefix = tenantId + "/";
         if (objectKey == null || !objectKey.startsWith(prefix) || objectKey.contains("..")) {

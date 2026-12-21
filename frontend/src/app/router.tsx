@@ -4,6 +4,7 @@ import { LoginPage } from '../features/auth/LoginPage'
 import { ResetConfirmPage, ResetRequestPage } from '../features/auth/ResetPasswordPages'
 import { SetupPage } from '../features/auth/SetupPage'
 import { ClientsPage } from '../features/clients/ClientsPage'
+import { ContractDetailPage } from '../features/contracts/ContractDetailPage'
 import { ContractsPage } from '../features/contracts/ContractsPage'
 import { CompanySettingsPage } from '../features/company/CompanySettingsPage'
 import { ProjectDetailPage } from '../features/projects/ProjectDetailPage'
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
           { path: 'projects', element: <ProjectsPage /> },
           { path: 'projects/:projectId', element: <ProjectDetailPage /> },
           { path: 'contracts', element: <ContractsPage /> },
+          { path: 'contracts/:contractId', element: <ContractDetailPage /> },
           ...Object.entries(laterPhaseCopy).map(([path, copy]) => ({
             path,
             element: <UnavailablePage title={copy.title} phase={copy.phase} />,

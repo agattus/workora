@@ -32,7 +32,7 @@ Do not put the password in git.
 4. Generate `WORKORA_JWT_SECRET` with at least 32 characters.
 5. Set `WORKORA_PUBLIC_APP_URL` to the Vercel URL and `WORKORA_CORS_ORIGINS` to that same origin.
 6. Confirm `GET /actuator/health` returns `UP`. Flyway runs on startup.
-7. Render disks are ephemeral. Set `WORKORA_STORAGE_PROVIDER=s3` and the `WORKORA_S3_*` variables to a private S3-compatible bucket, such as Supabase Storage. Do not make the bucket public. Logo files are served only through the authenticated `/api/v1/company/logo` endpoint.
+7. Render disks are ephemeral. Set `WORKORA_STORAGE_PROVIDER=s3` and the `WORKORA_S3_*` variables to a private S3-compatible bucket, such as Supabase Storage. Do not make the bucket public. Logo and document files are served only through authenticated API endpoints. Production document persistence is not verified until an upload, restart or redeploy, and download succeed against that bucket.
 8. Set `WORKORA_MAIL_PROVIDER=smtp` plus `WORKORA_SMTP_HOST`, `WORKORA_SMTP_PORT`, `WORKORA_SMTP_FROM`, and credentials if the provider requires them. If SMTP is missing, invitations are created but the API reports that production email cannot be delivered. Do not enable invitation development links in production.
 
 Leave `WORKORA_BOOTSTRAP_ENABLED=true` only until the first company is created, then set it to `false`.

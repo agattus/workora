@@ -5,6 +5,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -20,22 +22,27 @@ public class LocalObjectStorage implements ObjectStorage {
     }
 
     @Override
-    public String put(UUID tenantId, String category, String fileName, byte[] body, String contentType) {
-        String key = tenantId + "/" + category + "/" + UUID.randomUUID() + "-" + ObjectKeys.safeFileName(fileName);
-        Path target = resolve(tenantId, key);
+    public String allocateKey(UUID tenantId, String category, String fileName) {
+        return ObjectKeys.allocate(tenantId, category, fileName);
+    }
+
+    @Override
+    public void put(UUID tenantId, String objectKey, InputStream body, long contentLength, String contentType) {
+        Path target = resolve(tenantId, objectKey);
         try {
             Files.createDirectories(target.getParent());
-            Files.write(target, body);
-            return key;
+            try (OutputStream output = Files.newOutputStream(target)) {
+                body.transferTo(output);
+            }
         } catch (IOException ex) {
             throw new IllegalStateException("Unable to store file", ex);
         }
     }
 
     @Override
-    public byte[] get(UUID tenantId, String objectKey) {
+    public InputStream open(UUID tenantId, String objectKey) {
         try {
-            return Files.readAllBytes(resolve(tenantId, objectKey));
+            return Files.newInputStream(resolve(tenantId, objectKey));
         } catch (IOException ex) {
             throw new IllegalStateException("Unable to read file", ex);
         }
@@ -48,6 +55,11 @@ public class LocalObjectStorage implements ObjectStorage {
         } catch (IOException ex) {
             throw new IllegalStateException("Unable to delete file", ex);
         }
+    }
+
+    @Override
+    public boolean exists(UUID tenantId, String objectKey) {
+        return Files.exists(resolve(tenantId, objectKey));
     }
 
     private Path resolve(UUID tenantId, String objectKey) {

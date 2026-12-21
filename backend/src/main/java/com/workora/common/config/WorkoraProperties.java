@@ -14,6 +14,7 @@ public class WorkoraProperties {
     private final Storage storage = new Storage();
     private final Mail mail = new Mail();
     private final RateLimit rateLimit = new RateLimit();
+    private final Documents documents = new Documents();
     private String publicAppUrl = "http://localhost:5173";
 
     public Jwt getJwt() {
@@ -50,6 +51,10 @@ public class WorkoraProperties {
 
     public RateLimit getRateLimit() {
         return rateLimit;
+    }
+
+    public Documents getDocuments() {
+        return documents;
     }
 
     public String getPublicAppUrl() {
@@ -354,6 +359,7 @@ public class WorkoraProperties {
 
     public static class RateLimit {
         private int authRequestsPerMinute = 20;
+        private int documentUploadsPerMinute = 20;
 
         public int getAuthRequestsPerMinute() {
             return authRequestsPerMinute;
@@ -361,6 +367,80 @@ public class WorkoraProperties {
 
         public void setAuthRequestsPerMinute(int authRequestsPerMinute) {
             this.authRequestsPerMinute = authRequestsPerMinute;
+        }
+
+        public int getDocumentUploadsPerMinute() {
+            return documentUploadsPerMinute;
+        }
+
+        public void setDocumentUploadsPerMinute(int documentUploadsPerMinute) {
+            this.documentUploadsPerMinute = documentUploadsPerMinute;
+        }
+    }
+
+    public static class Documents {
+        private long maxBytes = 25L * 1024 * 1024;
+        private int maxZipEntries = 1024;
+        private long maxZipUncompressedBytes = 80L * 1024 * 1024;
+        private int maxConcurrentPerMembership = 3;
+        private int maxConcurrentJvm = 2;
+        private int staleUploadMinutes = 10;
+        private String allowedExtensions = "pdf,xlsx,xls,docx,doc,jpg,jpeg,png";
+
+        public long getMaxBytes() {
+            return maxBytes;
+        }
+
+        public void setMaxBytes(long maxBytes) {
+            this.maxBytes = maxBytes;
+        }
+
+        public int getMaxZipEntries() {
+            return maxZipEntries;
+        }
+
+        public void setMaxZipEntries(int maxZipEntries) {
+            this.maxZipEntries = maxZipEntries;
+        }
+
+        public long getMaxZipUncompressedBytes() {
+            return maxZipUncompressedBytes;
+        }
+
+        public void setMaxZipUncompressedBytes(long maxZipUncompressedBytes) {
+            this.maxZipUncompressedBytes = maxZipUncompressedBytes;
+        }
+
+        public int getMaxConcurrentPerMembership() {
+            return maxConcurrentPerMembership;
+        }
+
+        public void setMaxConcurrentPerMembership(int maxConcurrentPerMembership) {
+            this.maxConcurrentPerMembership = maxConcurrentPerMembership;
+        }
+
+        public int getMaxConcurrentJvm() {
+            return maxConcurrentJvm;
+        }
+
+        public void setMaxConcurrentJvm(int maxConcurrentJvm) {
+            this.maxConcurrentJvm = maxConcurrentJvm;
+        }
+
+        public int getStaleUploadMinutes() {
+            return staleUploadMinutes;
+        }
+
+        public void setStaleUploadMinutes(int staleUploadMinutes) {
+            this.staleUploadMinutes = staleUploadMinutes;
+        }
+
+        public String getAllowedExtensions() {
+            return allowedExtensions;
+        }
+
+        public void setAllowedExtensions(String allowedExtensions) {
+            this.allowedExtensions = allowedExtensions;
         }
     }
 }

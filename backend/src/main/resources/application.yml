@@ -20,8 +20,8 @@ spring:
     locations: classpath:db/migration
   servlet:
     multipart:
-      max-file-size: 1MB
-      max-request-size: 1MB
+      max-file-size: 25MB
+      max-request-size: 25MB
   datasource:
     url: ${WORKORA_DATASOURCE_URL}
     username: ${WORKORA_DATASOURCE_USERNAME}
@@ -93,6 +93,15 @@ workora:
   public-app-url: ${WORKORA_PUBLIC_APP_URL:http://localhost:5173}
   rate-limit:
     auth-requests-per-minute: 20
+    document-uploads-per-minute: ${WORKORA_DOCUMENT_UPLOADS_PER_MINUTE:20}
+  documents:
+    max-bytes: ${WORKORA_DOCUMENTS_MAX_BYTES:26214400}
+    max-zip-entries: 1024
+    max-zip-uncompressed-bytes: 83886080
+    max-concurrent-per-membership: 3
+    max-concurrent-jvm: 2
+    stale-upload-minutes: 10
+    allowed-extensions: pdf,xlsx,xls,docx,doc,jpg,jpeg,png
 
 logging:
   pattern:
