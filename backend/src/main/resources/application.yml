@@ -71,7 +71,15 @@ workora:
     secure: ${WORKORA_COOKIE_SECURE:false}
     refresh-name: workora_refresh
   storage:
+    provider: ${WORKORA_STORAGE_PROVIDER:local}
     local-dir: ${WORKORA_STORAGE_DIR:./var/storage}
+    s3:
+      bucket: ${WORKORA_S3_BUCKET:}
+      region: ${WORKORA_S3_REGION:us-east-1}
+      endpoint: ${WORKORA_S3_ENDPOINT:}
+      access-key: ${WORKORA_S3_ACCESS_KEY:}
+      secret-key: ${WORKORA_S3_SECRET_KEY:}
+      path-style: ${WORKORA_S3_PATH_STYLE:true}
   mail:
     outbox-dir: ${WORKORA_MAIL_OUTBOX_DIR:./var/mail-outbox}
   public-app-url: ${WORKORA_PUBLIC_APP_URL:http://localhost:5173}

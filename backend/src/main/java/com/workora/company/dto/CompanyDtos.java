@@ -1,6 +1,5 @@
 package com.workora.company.dto;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -44,8 +43,8 @@ public final class CompanyDtos {
     }
 
     public record UpdateCompanyRequest(
-            @NotBlank @Size(max = 200) String legalName,
-            @NotBlank @Size(max = 200) String displayName,
+            @NotBlank @Size(min = 2, max = 200) String legalName,
+            @NotBlank @Size(min = 2, max = 200) String displayName,
             @Size(max = 200) String addressLine1,
             @Size(max = 200) String addressLine2,
             @Size(max = 100) String city,
@@ -53,7 +52,7 @@ public final class CompanyDtos {
             @Size(max = 32) String postalCode,
             @Size(max = 100) String country,
             @Size(max = 50) String phone,
-            @Email @Size(max = 320) String email,
+            @Size(max = 320) String email,
             @Size(max = 200) String website,
             @Size(max = 100) String taxRegistrationNumber,
             @Size(max = 100) String businessType,

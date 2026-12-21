@@ -1,54 +1,43 @@
 package com.workora.company.service;
 
 import com.workora.audit.AuditService;
-import com.workora.common.config.WorkoraProperties;
 import com.workora.common.exception.ApiException;
 import com.workora.company.domain.Company;
 import com.workora.company.dto.CompanyDtos;
 import com.workora.company.repo.CompanyRepository;
+import com.workora.company.storage.LogoStorage;
 import com.workora.tenant.TenantContext;
 import com.workora.tenant.TenantRepository;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class CompanyService {
 
-    private static final Set<String> ALLOWED_TYPES = Set.of(
-            MediaType.IMAGE_PNG_VALUE,
-            MediaType.IMAGE_JPEG_VALUE,
-            "image/webp"
-    );
-
     private final CompanyRepository companyRepository;
     private final TenantRepository tenantRepository;
-    private final WorkoraProperties properties;
+    private final LogoStorage logoStorage;
     private final AuditService auditService;
     private final Clock clock;
 
     public CompanyService(
             CompanyRepository companyRepository,
             TenantRepository tenantRepository,
-            WorkoraProperties properties,
+            LogoStorage logoStorage,
             AuditService auditService,
             Clock clock
     ) {
         this.companyRepository = companyRepository;
         this.tenantRepository = tenantRepository;
-        this.properties = properties;
+        this.logoStorage = logoStorage;
         this.auditService = auditService;
         this.clock = clock;
     }
@@ -67,23 +56,23 @@ public class CompanyService {
         company.updateProfile(
                 request.legalName().trim(),
                 request.displayName().trim(),
-                blankToNull(request.addressLine1()),
-                blankToNull(request.addressLine2()),
-                blankToNull(request.city()),
-                blankToNull(request.state()),
-                blankToNull(request.postalCode()),
-                blankToNull(request.country()),
-                blankToNull(request.phone()),
-                blankToNull(request.email()),
-                blankToNull(request.website()),
-                blankToNull(request.taxRegistrationNumber()),
-                blankToNull(request.businessType()),
+                CompanyProfileValidator.blankToNull(request.addressLine1()),
+                CompanyProfileValidator.blankToNull(request.addressLine2()),
+                CompanyProfileValidator.blankToNull(request.city()),
+                CompanyProfileValidator.blankToNull(request.state()),
+                CompanyProfileValidator.blankToNull(request.postalCode()),
+                CompanyProfileValidator.blankToNull(request.country()),
+                CompanyProfileValidator.optionalPhone(request.phone()),
+                CompanyProfileValidator.optionalEmail(request.email()),
+                CompanyProfileValidator.optionalWebsite(request.website()),
+                CompanyProfileValidator.blankToNull(request.taxRegistrationNumber()),
+                CompanyProfileValidator.blankToNull(request.businessType()),
                 request.financialYearStartMonth(),
-                request.currency().trim().toUpperCase(Locale.ROOT),
-                request.dateFormat().trim(),
-                request.language().trim(),
-                request.timezone().trim(),
-                request.settings(),
+                CompanyProfileValidator.currency(request.currency()),
+                CompanyProfileValidator.dateFormat(request.dateFormat()),
+                CompanyProfileValidator.language(request.language()),
+                CompanyProfileValidator.timezone(request.timezone()),
+                CompanySettingsSchema.normalize(request.settings(), company.getSettings()),
                 clock.instant()
         );
         tenantRepository.findById(company.getTenantId()).ifPresent(tenant -> tenant.rename(company.getDisplayName(), clock.instant()));
@@ -97,29 +86,34 @@ public class CompanyService {
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("FILE_REQUIRED", "Choose a logo file to upload");
         }
-        String contentType = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
-        if (!ALLOWED_TYPES.contains(contentType)) {
-            throw ApiException.badRequest("INVALID_FILE_TYPE", "Logo must be a PNG, JPEG, or WebP image");
-        }
-        if (file.getSize() > 1_000_000) {
-            throw ApiException.badRequest("FILE_TOO_LARGE", "Logo must be 1 MB or smaller");
-        }
-        Company company = requireCompany();
-        String extension = switch (contentType) {
-            case MediaType.IMAGE_PNG_VALUE -> "png";
-            case "image/webp" -> "webp";
-            default -> "jpg";
-        };
-        Path dir = Path.of(properties.getStorage().getLocalDir(), company.getTenantId().toString());
-        Path target = dir.resolve("logo." + extension);
+        byte[] bytes;
         try {
-            Files.createDirectories(dir);
-            file.transferTo(target);
+            bytes = file.getBytes();
         } catch (IOException ex) {
-            throw new IllegalStateException("Unable to store company logo", ex);
+            throw new IllegalStateException("Unable to read company logo", ex);
         }
-        company.updateLogo(target.toString(), contentType, clock.instant());
+        LogoImageValidator.DetectedImage detected = LogoImageValidator.detect(bytes);
+        Company company = requireCompany();
+        logoStorage.deleteTenantLogos(company.getTenantId());
+        if (company.getLogoPath() != null) {
+            logoStorage.delete(company.getLogoPath());
+        }
+        String objectKey = logoStorage.store(company.getTenantId(), detected.extension(), bytes, detected.contentType());
+        company.updateLogo(objectKey, detected.contentType(), clock.instant());
         auditService.record("COMPANY_LOGO_UPDATED", "company", company.getId(), Map.of());
+        return toResponse(company);
+    }
+
+    @Transactional
+    public CompanyDtos.CompanyResponse removeLogo() {
+        Company company = requireCompany();
+        if (company.getLogoPath() == null) {
+            throw ApiException.notFound("Company logo has not been uploaded");
+        }
+        logoStorage.deleteTenantLogos(company.getTenantId());
+        logoStorage.delete(company.getLogoPath());
+        company.clearLogo(clock.instant());
+        auditService.record("COMPANY_LOGO_REMOVED", "company", company.getId(), Map.of());
         return toResponse(company);
     }
 
@@ -129,14 +123,10 @@ public class CompanyService {
         if (company.getLogoPath() == null) {
             throw ApiException.notFound("Company logo has not been uploaded");
         }
-        Path path = Path.of(company.getLogoPath());
-        if (!Files.exists(path)) {
-            throw ApiException.notFound("Company logo file is missing");
-        }
         try {
-            return new LogoFile(Files.readAllBytes(path), company.getLogoContentType());
-        } catch (IOException ex) {
-            throw new IllegalStateException("Unable to read company logo", ex);
+            return new LogoFile(logoStorage.read(company.getLogoPath()), company.getLogoContentType());
+        } catch (RuntimeException ex) {
+            throw ApiException.notFound("Company logo file is missing");
         }
     }
 
@@ -230,14 +220,6 @@ public class CompanyService {
                 company.getUpdatedAt(),
                 company.getVersion()
         );
-    }
-
-    private String blankToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private boolean notBlank(String value) {

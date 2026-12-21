@@ -16,11 +16,13 @@ export function getAccessToken() {
 export class ApiClientError extends Error {
   status: number
   code: string
+  fields: { field: string; message: string }[]
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, fields: { field: string; message: string }[] = []) {
     super(message)
     this.status = status
     this.code = code
+    this.fields = fields
   }
 }
 
@@ -37,6 +39,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
       response.status,
       payload?.error?.code ?? 'REQUEST_FAILED',
       payload?.error?.message ?? 'Request failed',
+      payload?.error?.fields ?? [],
     )
   }
   return payload.data
@@ -64,17 +67,21 @@ async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
-  const headers = new Headers(init.headers)
-  if (!(init.body instanceof FormData) && !headers.has('Content-Type') && init.body) {
+function authorizedHeaders(init?: HeadersInit, body?: BodyInit | null) {
+  const headers = new Headers(init)
+  if (!(body instanceof FormData) && !headers.has('Content-Type') && body) {
     headers.set('Content-Type', 'application/json')
   }
   if (accessToken) {
     headers.set('Authorization', `Bearer ${accessToken}`)
   }
+  return headers
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers,
+    headers: authorizedHeaders(init.headers, init.body ?? null),
     credentials: 'include',
   })
   if (response.status === 401 && retry && !path.startsWith('/auth/login') && !path.startsWith('/auth/refresh')) {
@@ -86,16 +93,67 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = 
   return parseResponse<T>(response)
 }
 
-export async function apiFetchBlob(path: string): Promise<Blob> {
-  const headers = new Headers()
-  if (accessToken) {
-    headers.set('Authorization', `Bearer ${accessToken}`)
+export async function apiFetchBlob(path: string, retry = true): Promise<Blob> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: authorizedHeaders(),
+    credentials: 'include',
+  })
+  if (response.status === 401 && retry && !path.startsWith('/auth/login') && !path.startsWith('/auth/refresh')) {
+    const next = await refreshAccessToken()
+    if (next) {
+      return apiFetchBlob(path, false)
+    }
   }
-  const response = await fetch(`${API_BASE}${path}`, { headers, credentials: 'include' })
   if (!response.ok) {
     throw new ApiClientError(response.status, 'REQUEST_FAILED', 'Unable to load file')
   }
   return response.blob()
+}
+
+export function apiUpload<T>(path: string, body: FormData, onProgress?: (percent: number) => void, retry = true): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('POST', `${API_BASE}${path}`)
+    request.withCredentials = true
+    if (accessToken) {
+      request.setRequestHeader('Authorization', `Bearer ${accessToken}`)
+    }
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        onProgress(Math.round((event.loaded / event.total) * 100))
+      }
+    }
+    request.onload = async () => {
+      if (request.status === 401 && retry) {
+        const next = await refreshAccessToken()
+        if (next) {
+          try {
+            resolve(await apiUpload<T>(path, body, onProgress, false))
+          } catch (error) {
+            reject(error)
+          }
+          return
+        }
+      }
+      try {
+        const payload = JSON.parse(request.responseText) as ApiResponse<T>
+        if (request.status >= 400 || !payload.success) {
+          reject(new ApiClientError(
+            request.status,
+            payload.error?.code ?? 'REQUEST_FAILED',
+            payload.error?.message ?? 'Upload failed',
+            payload.error?.fields ?? [],
+          ))
+          return
+        }
+        resolve(payload.data)
+      } catch {
+        reject(new ApiClientError(request.status, 'REQUEST_FAILED', 'The server returned an unexpected response'))
+      }
+    }
+    request.onerror = () => reject(new ApiClientError(0, 'REQUEST_FAILED', 'Upload failed'))
+    request.send(body)
+  })
 }
 
 export { refreshAccessToken }
