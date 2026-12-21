@@ -35,4 +35,5 @@ The first company is created at `/setup` when `WORKORA_BOOTSTRAP_ENABLED=true` a
 - [Brand guidelines](docs/brand-guidelines.md)
 - [Local development](docs/local-development.md)
 - [Deployment](docs/deployment.md)
+- [Cloud deploy](docs/cloud-deploy.md)
 - [Phase 0 status](docs/phase-0-status.md)
