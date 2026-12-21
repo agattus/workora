@@ -20,10 +20,12 @@ public class SiteAccess {
 
     private final SiteRepository siteRepository;
     private final ProjectAccess projectAccess;
+    private final SiteRowLockGate siteRowLockGate;
 
-    public SiteAccess(SiteRepository siteRepository, ProjectAccess projectAccess) {
+    public SiteAccess(SiteRepository siteRepository, ProjectAccess projectAccess, SiteRowLockGate siteRowLockGate) {
         this.siteRepository = siteRepository;
         this.projectAccess = projectAccess;
+        this.siteRowLockGate = siteRowLockGate;
     }
 
     public Project requireAccessibleProject(UUID projectId) {
@@ -39,9 +41,22 @@ public class SiteAccess {
     }
 
     public Site requireSite(UUID siteId) {
+        return requireSite(siteId, false);
+    }
+
+    public Site requireLockedSite(UUID siteId) {
+        return requireSite(siteId, true);
+    }
+
+    private Site requireSite(UUID siteId, boolean lock) {
         UUID tenantId = TenantContext.requireTenantId();
-        Site site = siteRepository.findByIdAndTenantId(siteId, tenantId)
+        Site site = (lock
+                ? siteRepository.lockByIdAndTenantId(siteId, tenantId)
+                : siteRepository.findByIdAndTenantId(siteId, tenantId))
                 .orElseThrow(() -> ApiException.notFound("Site not found"));
+        if (lock) {
+            siteRowLockGate.afterAcquired(site.getId());
+        }
         projectAccess.requireProject(site.getProjectId());
         return site;
     }

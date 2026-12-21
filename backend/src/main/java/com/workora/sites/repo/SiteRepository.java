@@ -2,9 +2,11 @@ package com.workora.sites.repo;
 
 import com.workora.sites.domain.Site;
 import com.workora.sites.domain.SiteStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,6 +16,10 @@ import java.util.UUID;
 public interface SiteRepository extends JpaRepository<Site, UUID> {
 
     Optional<Site> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Site s where s.id = :id and s.tenantId = :tenantId")
+    Optional<Site> lockByIdAndTenantId(@Param("id") UUID id, @Param("tenantId") UUID tenantId);
 
     boolean existsByProjectIdAndIdNotAndSiteCodeIgnoreCase(UUID projectId, UUID siteId, String siteCode);
 

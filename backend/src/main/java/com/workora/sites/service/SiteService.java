@@ -111,7 +111,7 @@ public class SiteService {
 
     @Transactional
     public SiteDtos.SiteResponse update(UUID id, SiteDtos.SaveSiteRequest request) {
-        Site site = siteAccess.requireSite(id);
+        Site site = siteAccess.requireLockedSite(id);
         if (request.version() == null || request.version() != site.getVersion()) {
             throw ApiException.conflict("STALE_VERSION", "This site was changed by someone else. Reload and try again.");
         }
@@ -153,7 +153,7 @@ public class SiteService {
 
     @Transactional
     public SiteDtos.SiteAssignmentResponse assign(UUID siteId, SiteDtos.AssignSiteRequest request) {
-        Site site = siteAccess.requireSite(siteId);
+        Site site = siteAccess.requireLockedSite(siteId);
         if (!site.getStatus().allowsNewAssignments()) {
             throw ApiException.conflict("SITE_CLOSED", "This site is closed and cannot take new assignments");
         }
