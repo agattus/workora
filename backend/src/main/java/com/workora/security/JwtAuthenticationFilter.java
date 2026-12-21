@@ -92,6 +92,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (!membership.isActive() || !membership.getUser().isActive()) {
             throw ApiException.unauthorized("Account or membership is inactive");
         }
+        if (membership.getUser().getTokenVersion() != claims.tokenVersion()) {
+            throw ApiException.unauthorized("Invalid or expired access token");
+        }
         tenantRepository.findById(membership.getTenantId())
                 .filter(tenant -> tenant.getStatus() == TenantStatus.ACTIVE)
                 .orElseThrow(() -> ApiException.unauthorized("Tenant is not active"));

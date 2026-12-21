@@ -44,11 +44,13 @@ class AuthApiTest extends WorkoraIntegrationTest {
                 .andReturn();
 
         Cookie refresh = login.getResponse().getCookie("workora_refresh");
-        mockMvc.perform(post("/api/v1/auth/refresh").cookie(refresh))
+        MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/refresh").cookie(refresh))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.accessToken", not(blankOrNullString())));
+                .andExpect(jsonPath("$.data.accessToken", not(blankOrNullString())))
+                .andReturn();
+        Cookie rotated = refreshed.getResponse().getCookie("workora_refresh");
 
-        mockMvc.perform(post("/api/v1/auth/logout").cookie(refresh))
+        mockMvc.perform(post("/api/v1/auth/logout").cookie(rotated))
                 .andExpect(status().isOk());
     }
 

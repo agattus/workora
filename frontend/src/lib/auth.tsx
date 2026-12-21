@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { apiFetch, refreshAccessToken, setAccessToken } from './api'
+import { apiFetch, refreshAccessToken, setAccessToken, setSessionClearedHandler } from './api'
 import type { SessionUser, TokenResponse } from './types'
 
 interface AuthContextValue {
@@ -35,9 +35,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
+    setSessionClearedHandler(() => setUser(null))
     refreshSession()
       .catch(() => setUser(null))
       .finally(() => setLoading(false))
+    return () => setSessionClearedHandler(null)
   }, [])
 
   const value = useMemo<AuthContextValue>(

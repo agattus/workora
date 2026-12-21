@@ -32,7 +32,7 @@ public class JwtService {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String createAccessToken(UUID userId, UUID membershipId, UUID tenantId, RoleCode role) {
+    public String createAccessToken(UUID userId, UUID membershipId, UUID tenantId, RoleCode role, int tokenVersion) {
         Instant now = clock.instant();
         Instant exp = now.plusSeconds(properties.getJwt().getAccessTokenMinutes() * 60L);
         return Jwts.builder()
@@ -41,6 +41,7 @@ public class JwtService {
                 .claim("mid", membershipId.toString())
                 .claim("tid", tenantId.toString())
                 .claim("role", role.name())
+                .claim("tv", tokenVersion)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(exp))
                 .signWith(key)
@@ -56,17 +57,19 @@ public class JwtService {
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
+            Integer tokenVersion = claims.get("tv", Integer.class);
             return new AccessClaims(
                     UUID.fromString(claims.getSubject()),
                     UUID.fromString(claims.get("mid", String.class)),
                     UUID.fromString(claims.get("tid", String.class)),
-                    RoleCode.valueOf(claims.get("role", String.class))
+                    RoleCode.valueOf(claims.get("role", String.class)),
+                    tokenVersion == null ? 0 : tokenVersion
             );
         } catch (Exception ex) {
             throw ApiException.unauthorized("Invalid or expired access token");
         }
     }
 
-    public record AccessClaims(UUID userId, UUID membershipId, UUID tenantId, RoleCode role) {
+    public record AccessClaims(UUID userId, UUID membershipId, UUID tenantId, RoleCode role, int tokenVersion) {
     }
 }
