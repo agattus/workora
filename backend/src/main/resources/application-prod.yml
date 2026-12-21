@@ -7,6 +7,8 @@ workora:
     expose-link: false
   cookie:
     secure: true
+  mail:
+    provider: ${WORKORA_MAIL_PROVIDER:smtp}
 
 springdoc:
   swagger-ui:

@@ -35,9 +35,10 @@ public class MemberController {
     @PreAuthorize("hasAuthority('members:read')")
     public ApiResponse<List<MemberDtos.MemberResponse>> list(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String q
     ) {
-        Page<MemberDtos.MemberResponse> result = memberService.list(page, Math.min(size, 100));
+        Page<MemberDtos.MemberResponse> result = memberService.list(page, Math.min(size, 100), q);
         return ApiResponse.ok(result.getContent(), memberService.meta(result));
     }
 
@@ -73,5 +74,11 @@ public class MemberController {
     public ApiResponse<Void> revoke(@PathVariable UUID invitationId) {
         invitationService.revoke(invitationId);
         return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/invitations/{invitationId}/resend")
+    @PreAuthorize("hasAuthority('members:manage')")
+    public ApiResponse<MemberDtos.InvitationResponse> resend(@PathVariable UUID invitationId) {
+        return ApiResponse.ok(invitationService.resend(invitationId));
     }
 }

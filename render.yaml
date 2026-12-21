@@ -40,3 +40,17 @@ services:
         sync: false
       - key: WORKORA_S3_PATH_STYLE
         value: "true"
+      - key: WORKORA_MAIL_PROVIDER
+        value: smtp
+      - key: WORKORA_SMTP_HOST
+        sync: false
+      - key: WORKORA_SMTP_PORT
+        value: "587"
+      - key: WORKORA_SMTP_USERNAME
+        sync: false
+      - key: WORKORA_SMTP_PASSWORD
+        sync: false
+      - key: WORKORA_SMTP_FROM
+        sync: false
+      - key: WORKORA_SMTP_STARTTLS
+        value: "true"

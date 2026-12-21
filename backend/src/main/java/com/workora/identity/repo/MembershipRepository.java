@@ -25,6 +25,18 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
     @EntityGraph(attributePaths = {"user", "role"})
     Page<Membership> findByTenantId(UUID tenantId, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"user", "role"})
+    @Query("""
+            select m from Membership m
+            join m.user u
+            where m.tenantId = :tenantId
+              and (
+                lower(u.fullName) like lower(concat('%', :q, '%'))
+                or lower(u.email) like lower(concat('%', :q, '%'))
+              )
+            """)
+    Page<Membership> searchByTenantId(@Param("tenantId") UUID tenantId, @Param("q") String q, Pageable pageable);
+
     long countByTenantIdAndStatus(UUID tenantId, MembershipStatus status);
 
     @Query("select count(m) from Membership m where m.tenantId = :tenantId and m.status = 'ACTIVE' and m.role.code = :role")

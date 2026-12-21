@@ -29,9 +29,7 @@ public class SearchController {
         if (query.length() < 2) {
             return ApiResponse.ok(List.of());
         }
-        List<SearchHit> hits = memberService.list(0, 100).getContent().stream()
-                .filter(member -> member.fullName().toLowerCase(Locale.ROOT).contains(query)
-                        || member.email().toLowerCase(Locale.ROOT).contains(query))
+        List<SearchHit> hits = memberService.list(0, 20, query).getContent().stream()
                 .map(member -> new SearchHit("member", member.membershipId().toString(), member.fullName(), member.email()))
                 .toList();
         return ApiResponse.ok(hits);

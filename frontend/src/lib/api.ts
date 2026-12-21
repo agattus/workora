@@ -93,6 +93,39 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = 
   return parseResponse<T>(response)
 }
 
+export async function apiFetchPage<T>(path: string, init: RequestInit = {}, retry = true): Promise<{
+  data: T
+  meta: { page: number; size: number; totalElements: number; totalPages: number } | null
+}> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: authorizedHeaders(init.headers, init.body ?? null),
+    credentials: 'include',
+  })
+  if (response.status === 401 && retry && !path.startsWith('/auth/login') && !path.startsWith('/auth/refresh')) {
+    const next = await refreshAccessToken()
+    if (next) {
+      return apiFetchPage<T>(path, init, false)
+    }
+  }
+  const text = await response.text()
+  let payload: ApiResponse<T> | null = null
+  try {
+    payload = text ? (JSON.parse(text) as ApiResponse<T>) : null
+  } catch {
+    throw new ApiClientError(response.status, 'REQUEST_FAILED', 'The server returned an unexpected response')
+  }
+  if (!response.ok || !payload?.success) {
+    throw new ApiClientError(
+      response.status,
+      payload?.error?.code ?? 'REQUEST_FAILED',
+      payload?.error?.message ?? 'Request failed',
+      payload?.error?.fields ?? [],
+    )
+  }
+  return { data: payload.data, meta: payload.meta ?? null }
+}
+
 export async function apiFetchBlob(path: string, retry = true): Promise<Blob> {
   const response = await fetch(`${API_BASE}${path}`, {
     headers: authorizedHeaders(),

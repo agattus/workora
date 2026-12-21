@@ -32,7 +32,7 @@ public abstract class WorkoraIntegrationTest {
     @BeforeEach
     void cleanDatabase() {
         jdbcTemplate.execute("""
-                TRUNCATE TABLE audit_logs, password_reset_tokens, refresh_tokens, invitations,
+                TRUNCATE TABLE mail_messages, audit_logs, password_reset_tokens, refresh_tokens, invitations,
                 memberships, companies, users, tenants RESTART IDENTITY CASCADE
                 """);
     }

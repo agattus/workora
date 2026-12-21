@@ -48,10 +48,18 @@ public class MemberService {
 
     @Transactional(readOnly = true)
     public Page<MemberDtos.MemberResponse> list(int page, int size) {
+        return list(page, size, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<MemberDtos.MemberResponse> list(int page, int size, String query) {
         UUID tenantId = TenantContext.requireTenantId();
-        Page<Membership> result = membershipRepository.findByTenantId(
-                tenantId, PageRequest.of(page, size, Sort.by("createdAt").ascending()));
-        return result.map(this::toResponse);
+        PageRequest pageable = PageRequest.of(page, size, Sort.by("createdAt").ascending());
+        Page<Membership> result = query == null || query.isBlank()
+                ? membershipRepository.findByTenantId(tenantId, pageable)
+                : membershipRepository.searchByTenantId(tenantId, query.trim(), pageable);
+        long activeOwners = membershipRepository.countActiveByTenantAndRole(tenantId, RoleCode.OWNER);
+        return result.map(membership -> toResponse(membership, activeOwners));
     }
 
     public PageMeta meta(Page<?> page) {
@@ -78,7 +86,8 @@ public class MemberService {
         if (request.status() != null && request.status() != membership.getStatus()) {
             changeStatus(actor, membership, request.status());
         }
-        return toResponse(membership);
+        long activeOwners = membershipRepository.countActiveByTenantAndRole(actor.tenantId(), RoleCode.OWNER);
+        return toResponse(membership, activeOwners);
     }
 
     private void changeRole(TenantContext.Snapshot actor, Membership membership, RoleCode newRole) {
@@ -121,7 +130,10 @@ public class MemberService {
         }
     }
 
-    private MemberDtos.MemberResponse toResponse(Membership membership) {
+    private MemberDtos.MemberResponse toResponse(Membership membership, long activeOwners) {
+        boolean lastActiveOwner = membership.getRole().getCode() == RoleCode.OWNER
+                && membership.getStatus() == MembershipStatus.ACTIVE
+                && activeOwners <= 1;
         return new MemberDtos.MemberResponse(
                 membership.getId(),
                 membership.getUser().getId(),
@@ -130,7 +142,8 @@ public class MemberService {
                 membership.getUser().getPhone(),
                 membership.getRole().getCode(),
                 membership.getStatus(),
-                membership.getCreatedAt()
+                membership.getCreatedAt(),
+                lastActiveOwner
         );
     }
 }
