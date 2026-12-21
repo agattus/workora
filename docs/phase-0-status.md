@@ -13,8 +13,10 @@ Phase 0 foundation is implemented. Later phases are not started.
 - Company profile, settings, and authorized logo upload
 - Member list, role changes, activation/deactivation
 - Audit log for security-relevant actions
-- Responsive shell with honest later-phase unavailable pages
-- Overview metrics from live Phase 0 APIs
+- Responsive shell with honest later-phase unavailable pages and Coming Soon labels
+- Overview metrics, profile gaps, onboarding checklist, and recent activity from live Phase 0 APIs
+- People search with loading and empty states
+- Confirmation dialogs for deactivating members and revoking invitations
 
 ## Verification performed
 

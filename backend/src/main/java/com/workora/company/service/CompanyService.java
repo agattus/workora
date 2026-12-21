@@ -17,6 +17,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -139,17 +141,60 @@ public class CompanyService {
     }
 
     public int completeness(Company company) {
-        int filled = 0;
-        int total = 8;
-        if (notBlank(company.getDisplayName())) filled++;
-        if (notBlank(company.getAddressLine1()) && notBlank(company.getCity())) filled++;
-        if (notBlank(company.getPhone()) || notBlank(company.getEmail())) filled++;
-        if (notBlank(company.getTaxRegistrationNumber())) filled++;
-        if (notBlank(company.getBusinessType())) filled++;
-        if (notBlank(company.getCurrency())) filled++;
-        if (notBlank(company.getTimezone())) filled++;
-        if (company.getLogoPath() != null) filled++;
-        return (int) Math.round((filled * 100.0) / total);
+        List<ProfileField> fields = profileFields(company);
+        long filled = fields.stream().filter(ProfileField::complete).count();
+        return (int) Math.round((filled * 100.0) / fields.size());
+    }
+
+    public List<ProfileField> profileFields(Company company) {
+        List<ProfileField> fields = new ArrayList<>();
+        fields.add(field("legalName", "Legal name", notBlank(company.getLegalName())));
+        fields.add(field("displayName", "Display name", notBlank(company.getDisplayName())));
+        fields.add(field("addressLine1", "Address line 1", notBlank(company.getAddressLine1())));
+        fields.add(field("city", "City", notBlank(company.getCity())));
+        fields.add(field("state", "State", notBlank(company.getState())));
+        fields.add(field("postalCode", "Postal code", notBlank(company.getPostalCode())));
+        fields.add(field("country", "Country", notBlank(company.getCountry())));
+        fields.add(field("contact", "Phone or email", notBlank(company.getPhone()) || notBlank(company.getEmail())));
+        fields.add(field("taxRegistrationNumber", "Tax registration", notBlank(company.getTaxRegistrationNumber())));
+        fields.add(field("businessType", "Business type", notBlank(company.getBusinessType())));
+        fields.add(field("currency", "Currency", notBlank(company.getCurrency())));
+        fields.add(field("timezone", "Timezone", notBlank(company.getTimezone())));
+        fields.add(field("logo", "Company logo", company.getLogoPath() != null));
+        return fields;
+    }
+
+    public List<ProfileField> incompleteFields(Company company) {
+        return profileFields(company).stream().filter(field -> !field.complete()).toList();
+    }
+
+    public boolean companyProfileComplete(Company company) {
+        return notBlank(company.getLegalName())
+                && notBlank(company.getDisplayName())
+                && notBlank(company.getAddressLine1())
+                && notBlank(company.getCity())
+                && notBlank(company.getCountry())
+                && (notBlank(company.getPhone()) || notBlank(company.getEmail()))
+                && notBlank(company.getTaxRegistrationNumber())
+                && company.getLogoPath() != null;
+    }
+
+    public boolean businessDetailsComplete(Company company) {
+        return notBlank(company.getBusinessType())
+                && notBlank(company.getCurrency())
+                && notBlank(company.getTimezone())
+                && company.getFinancialYearStartMonth() >= 1
+                && company.getFinancialYearStartMonth() <= 12;
+    }
+
+    public boolean accountSettingsComplete(Company company) {
+        return notBlank(company.getDateFormat())
+                && notBlank(company.getLanguage())
+                && notBlank(company.getTimezone());
+    }
+
+    private ProfileField field(String key, String label, boolean complete) {
+        return new ProfileField(key, label, complete);
     }
 
     public Company requireCompany() {
@@ -200,5 +245,8 @@ public class CompanyService {
     }
 
     public record LogoFile(byte[] bytes, String contentType) {
+    }
+
+    public record ProfileField(String key, String label, boolean complete) {
     }
 }

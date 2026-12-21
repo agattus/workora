@@ -14,7 +14,13 @@ export function AuditPage() {
       <h1 className="text-2xl font-semibold">Audit log</h1>
       <Card>
         {logs.isLoading && <p className="text-sm text-slate-500">Loading audit events…</p>}
-        {logs.data?.length === 0 && <p className="text-sm text-slate-500">No audit events yet.</p>}
+        {logs.isError && <p className="text-sm text-red-600">Unable to load audit events.</p>}
+        {logs.data?.length === 0 && (
+          <div className="text-sm text-slate-600">
+            <p className="font-medium text-brand-text">No audit events yet</p>
+            <p className="mt-1">Saved company, invitation, and membership changes will appear here.</p>
+          </div>
+        )}
         <ul className="space-y-3 text-sm">
           {logs.data?.map((log) => (
             <li key={log.id} className="border-b border-slate-100 pb-3">

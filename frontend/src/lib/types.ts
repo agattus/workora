@@ -97,12 +97,37 @@ export interface Invitation {
   developmentLink: string | null
 }
 
+export interface IncompleteField {
+  key: string
+  label: string
+}
+
+export interface OnboardingItem {
+  id: string
+  title: string
+  description: string
+  complete: boolean
+  href: string
+}
+
+export interface RecentActivity {
+  id: string
+  action: string
+  summary: string
+  actorName: string
+  resourceType: string | null
+  createdAt: string
+}
+
 export interface Overview {
   companyName: string
   activeMembers: number
   pendingInvitations: number
   profileCompletenessPercent: number
   companyProfileComplete: boolean
+  incompleteFields: IncompleteField[]
+  onboarding: OnboardingItem[]
+  recentActivity: RecentActivity[]
 }
 
 export interface AuditLog {
@@ -113,4 +138,11 @@ export interface AuditLog {
   resourceId: string | null
   details: Record<string, unknown> | null
   createdAt: string
+}
+
+export interface SearchHit {
+  type: string
+  id: string
+  title: string
+  subtitle: string
 }

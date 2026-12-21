@@ -18,4 +18,22 @@ describe('navigation', () => {
       'Settings',
     ])
   })
+
+  it('marks unimplemented modules as coming soon and keeps Phase 0 modules available', () => {
+    const comingSoon = primaryNav.filter((item) => item.comingSoon).map((item) => item.label)
+    expect(comingSoon).toEqual([
+      'Projects',
+      'Workforce',
+      'Site Operations',
+      'Inventory',
+      'Procurement',
+      'Finance',
+      'Billing',
+      'Documents',
+      'Reports',
+      'Workora AI',
+    ])
+    expect(primaryNav.find((item) => item.label === 'Overview')?.comingSoon).toBeUndefined()
+    expect(primaryNav.find((item) => item.label === 'Settings')?.permission).toBe('company:read')
+  })
 })

@@ -55,6 +55,11 @@ class TenantIsolationTest extends WorkoraIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.displayName").value("Alpha Co"));
 
+        mockMvc.perform(get("/api/v1/overview").header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.companyName").value("Alpha Co"))
+                .andExpect(jsonPath("$.data.activeMembers").value(1));
+
         mockMvc.perform(get("/api/v1/members").header("Authorization", "Bearer " + tokenA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))

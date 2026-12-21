@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
 
     Page<AuditLog> findByTenantId(UUID tenantId, Pageable pageable);
+
+    boolean existsByTenantIdAndAction(UUID tenantId, String action);
 }
