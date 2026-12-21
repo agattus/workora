@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" role="img" aria-labelledby="workoraLogoTitle">
+  <title id="workoraLogoTitle">Workora</title>
+  <g fill="none" stroke="#315BDD" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10 14 L24 50 L38 26 L52 50 L66 14"/>
+  </g>
+  <circle cx="24" cy="50" r="4.2" fill="#252B67"/>
+  <circle cx="38" cy="26" r="4.2" fill="#20B8CF"/>
+  <circle cx="52" cy="50" r="4.2" fill="#252B67"/>
+  <path d="M70 32 H82" stroke="#20B8CF" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M78 26 L86 32 L78 38" fill="none" stroke="#20B8CF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="98" y="42" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="600" fill="#172033">Workora</text>
+</svg>

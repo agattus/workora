@@ -1,0 +1,224 @@
+package com.workora.common.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties(prefix = "workora")
+public class WorkoraProperties {
+
+    private final Jwt jwt = new Jwt();
+    private final Bootstrap bootstrap = new Bootstrap();
+    private final Invitations invitations = new Invitations();
+    private final PasswordReset passwordReset = new PasswordReset();
+    private final Cors cors = new Cors();
+    private final Cookie cookie = new Cookie();
+    private final Storage storage = new Storage();
+    private final Mail mail = new Mail();
+    private final RateLimit rateLimit = new RateLimit();
+    private String publicAppUrl = "http://localhost:5173";
+
+    public Jwt getJwt() {
+        return jwt;
+    }
+
+    public Bootstrap getBootstrap() {
+        return bootstrap;
+    }
+
+    public Invitations getInvitations() {
+        return invitations;
+    }
+
+    public PasswordReset getPasswordReset() {
+        return passwordReset;
+    }
+
+    public Cors getCors() {
+        return cors;
+    }
+
+    public Cookie getCookie() {
+        return cookie;
+    }
+
+    public Storage getStorage() {
+        return storage;
+    }
+
+    public Mail getMail() {
+        return mail;
+    }
+
+    public RateLimit getRateLimit() {
+        return rateLimit;
+    }
+
+    public String getPublicAppUrl() {
+        return publicAppUrl;
+    }
+
+    public void setPublicAppUrl(String publicAppUrl) {
+        this.publicAppUrl = publicAppUrl;
+    }
+
+    public static class Jwt {
+        private String secret;
+        private int accessTokenMinutes = 15;
+        private int refreshTokenDays = 14;
+        private String issuer = "workora";
+
+        public String getSecret() {
+            return secret;
+        }
+
+        public void setSecret(String secret) {
+            this.secret = secret;
+        }
+
+        public int getAccessTokenMinutes() {
+            return accessTokenMinutes;
+        }
+
+        public void setAccessTokenMinutes(int accessTokenMinutes) {
+            this.accessTokenMinutes = accessTokenMinutes;
+        }
+
+        public int getRefreshTokenDays() {
+            return refreshTokenDays;
+        }
+
+        public void setRefreshTokenDays(int refreshTokenDays) {
+            this.refreshTokenDays = refreshTokenDays;
+        }
+
+        public String getIssuer() {
+            return issuer;
+        }
+
+        public void setIssuer(String issuer) {
+            this.issuer = issuer;
+        }
+    }
+
+    public static class Bootstrap {
+        private boolean enabled;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
+    public static class Invitations {
+        private boolean exposeLink;
+        private int ttlHours = 72;
+
+        public boolean isExposeLink() {
+            return exposeLink;
+        }
+
+        public void setExposeLink(boolean exposeLink) {
+            this.exposeLink = exposeLink;
+        }
+
+        public int getTtlHours() {
+            return ttlHours;
+        }
+
+        public void setTtlHours(int ttlHours) {
+            this.ttlHours = ttlHours;
+        }
+    }
+
+    public static class PasswordReset {
+        private int ttlMinutes = 30;
+        private boolean exposeLink;
+
+        public int getTtlMinutes() {
+            return ttlMinutes;
+        }
+
+        public void setTtlMinutes(int ttlMinutes) {
+            this.ttlMinutes = ttlMinutes;
+        }
+
+        public boolean isExposeLink() {
+            return exposeLink;
+        }
+
+        public void setExposeLink(boolean exposeLink) {
+            this.exposeLink = exposeLink;
+        }
+    }
+
+    public static class Cors {
+        private String allowedOrigins = "http://localhost:5173";
+
+        public String getAllowedOrigins() {
+            return allowedOrigins;
+        }
+
+        public void setAllowedOrigins(String allowedOrigins) {
+            this.allowedOrigins = allowedOrigins;
+        }
+    }
+
+    public static class Cookie {
+        private boolean secure;
+        private String refreshName = "workora_refresh";
+
+        public boolean isSecure() {
+            return secure;
+        }
+
+        public void setSecure(boolean secure) {
+            this.secure = secure;
+        }
+
+        public String getRefreshName() {
+            return refreshName;
+        }
+
+        public void setRefreshName(String refreshName) {
+            this.refreshName = refreshName;
+        }
+    }
+
+    public static class Storage {
+        private String localDir = "./var/storage";
+
+        public String getLocalDir() {
+            return localDir;
+        }
+
+        public void setLocalDir(String localDir) {
+            this.localDir = localDir;
+        }
+    }
+
+    public static class Mail {
+        private String outboxDir = "./var/mail-outbox";
+
+        public String getOutboxDir() {
+            return outboxDir;
+        }
+
+        public void setOutboxDir(String outboxDir) {
+            this.outboxDir = outboxDir;
+        }
+    }
+
+    public static class RateLimit {
+        private int authRequestsPerMinute = 20;
+
+        public int getAuthRequestsPerMinute() {
+            return authRequestsPerMinute;
+        }
+
+        public void setAuthRequestsPerMinute(int authRequestsPerMinute) {
+            this.authRequestsPerMinute = authRequestsPerMinute;
+        }
+    }
+}
