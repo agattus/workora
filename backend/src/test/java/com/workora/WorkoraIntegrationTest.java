@@ -36,7 +36,7 @@ public abstract class WorkoraIntegrationTest {
         for (int attempt = 1; attempt <= 5; attempt++) {
             try {
                 jdbcTemplate.execute("""
-                        TRUNCATE TABLE site_assignments, sites, documents, contracts, project_members, projects, clients,
+                        TRUNCATE TABLE daily_site_reports, site_assignments, sites, documents, contracts, project_members, projects, clients,
                         mail_messages, audit_logs, password_reset_tokens, refresh_tokens, invitations,
                         memberships, companies, users, tenants RESTART IDENTITY CASCADE
                         """);

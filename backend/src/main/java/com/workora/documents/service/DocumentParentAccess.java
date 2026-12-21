@@ -5,8 +5,12 @@ import com.workora.contracts.domain.Contract;
 import com.workora.contracts.repo.ContractRepository;
 import com.workora.documents.domain.DocumentEntityType;
 import com.workora.projects.service.ProjectAccess;
+import com.workora.reports.domain.DailySiteReport;
+import com.workora.reports.repo.DailySiteReportRepository;
+import com.workora.reports.service.DailySiteReportAccess;
 import com.workora.sites.domain.Site;
 import com.workora.sites.repo.SiteRepository;
+import com.workora.sites.service.SiteAccess;
 import com.workora.tenant.TenantContext;
 import org.springframework.stereotype.Component;
 
@@ -18,20 +22,48 @@ import java.util.UUID;
 public class DocumentParentAccess {
 
     private static final Set<DocumentEntityType> IMPLEMENTED = EnumSet.of(
-            DocumentEntityType.PROJECT, DocumentEntityType.CONTRACT, DocumentEntityType.SITE);
+            DocumentEntityType.PROJECT, DocumentEntityType.CONTRACT, DocumentEntityType.SITE,
+            DocumentEntityType.SITE_REPORT);
 
     private final ProjectAccess projectAccess;
     private final ContractRepository contractRepository;
     private final SiteRepository siteRepository;
+    private final SiteAccess siteAccess;
+    private final DailySiteReportRepository reportRepository;
+    private final DailySiteReportAccess reportAccess;
 
     public DocumentParentAccess(ProjectAccess projectAccess, ContractRepository contractRepository,
-                                SiteRepository siteRepository) {
+                                SiteRepository siteRepository, SiteAccess siteAccess,
+                                DailySiteReportRepository reportRepository, DailySiteReportAccess reportAccess) {
         this.projectAccess = projectAccess;
         this.contractRepository = contractRepository;
         this.siteRepository = siteRepository;
+        this.siteAccess = siteAccess;
+        this.reportRepository = reportRepository;
+        this.reportAccess = reportAccess;
     }
 
     public void requireAccessible(DocumentEntityType entityType, UUID entityId) {
+        requireParent(entityType, entityId);
+    }
+
+    public void requireWritable(DocumentEntityType entityType, UUID entityId) {
+        Parent parent = requireParent(entityType, entityId);
+        if (entityType == DocumentEntityType.SITE_REPORT) {
+            if (!parent.report().getStatus().allowsAttachments()) {
+                throw ApiException.conflict("REPORT_NOT_EDITABLE",
+                        "Photos cannot be changed after this report is submitted or reviewed");
+            }
+            reportAccess.requireCanSubmit(parent.site());
+            return;
+        }
+        if (!TenantContext.require().hasPermission("documents:write")) {
+            throw ApiException.forbidden("DOCUMENT_WRITE_NOT_ALLOWED",
+                    "You do not have permission to change documents on that record");
+        }
+    }
+
+    private Parent requireParent(DocumentEntityType entityType, UUID entityId) {
         if (entityType == null || entityId == null) {
             throw ApiException.badRequest("VALIDATION_ERROR", "Choose the record this document belongs to");
         }
@@ -40,16 +72,26 @@ public class DocumentParentAccess {
         }
         if (entityType == DocumentEntityType.PROJECT) {
             projectAccess.requireProject(entityId);
-            return;
+            return new Parent(null, null);
         }
         if (entityType == DocumentEntityType.SITE) {
             Site site = siteRepository.findByIdAndTenantId(entityId, TenantContext.requireTenantId())
                     .orElseThrow(() -> ApiException.notFound("Document not found"));
             projectAccess.requireProject(site.getProjectId());
-            return;
+            return new Parent(site, null);
+        }
+        if (entityType == DocumentEntityType.SITE_REPORT) {
+            DailySiteReport report = reportRepository.findByIdAndTenantId(entityId, TenantContext.requireTenantId())
+                    .orElseThrow(() -> ApiException.notFound("Document not found"));
+            Site site = siteAccess.requireSite(report.getSiteId());
+            return new Parent(site, report);
         }
         Contract contract = contractRepository.findByIdAndTenantId(entityId, TenantContext.requireTenantId())
                 .orElseThrow(() -> ApiException.notFound("Document not found"));
         projectAccess.requireProject(contract.getProjectId());
+        return new Parent(null, null);
+    }
+
+    private record Parent(Site site, DailySiteReport report) {
     }
 }

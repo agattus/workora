@@ -19,6 +19,8 @@ public interface SiteAssignmentRepository extends JpaRepository<SiteAssignment, 
 
     Optional<SiteAssignment> findByIdAndTenantIdAndSiteId(UUID id, UUID tenantId, UUID siteId);
 
+    boolean existsByTenantIdAndSiteIdAndMembershipIdAndEndsAtIsNull(UUID tenantId, UUID siteId, UUID membershipId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select a from SiteAssignment a

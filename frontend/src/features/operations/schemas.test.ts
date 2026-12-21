@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clientSchema, contractSchema, projectSchema, siteSchema } from './schemas'
+import { clientSchema, contractSchema, dailyReportSchema, projectSchema, siteSchema } from './schemas'
 
 describe('operations forms', () => {
   it('requires a client name and a decimal contract value', () => {
@@ -44,6 +44,17 @@ describe('operations forms', () => {
       name: 'Yard',
       siteCode: 'YA-1',
       status: 'PLANNED',
+    }).success).toBe(true)
+  })
+
+  it('requires a report date and non-negative headcounts', () => {
+    expect(dailyReportSchema.safeParse({ reportDate: '21-12-2026' }).success).toBe(false)
+    expect(dailyReportSchema.safeParse({ reportDate: '2026-12-21', labourCount: '-1' }).success).toBe(false)
+    expect(dailyReportSchema.safeParse({
+      reportDate: '2026-12-21',
+      labourCount: '12',
+      staffCount: '2',
+      visitorCount: '0',
     }).success).toBe(true)
   })
 })
