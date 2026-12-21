@@ -39,3 +39,11 @@ workora:
   public-app-url: http://localhost:5173
   rate-limit:
     auth-requests-per-minute: 1000
+    document-uploads-per-minute: 1000
+  documents:
+    max-bytes: 65536
+    max-zip-entries: 8
+    max-zip-uncompressed-bytes: 1048576
+    max-concurrent-per-membership: 3
+    max-concurrent-jvm: 4
+    stale-upload-minutes: 10

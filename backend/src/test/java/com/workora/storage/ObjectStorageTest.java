@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ObjectStorageTest {
 
@@ -23,5 +24,7 @@ class ObjectStorageTest {
         assertThrows(ApiException.class, () -> ObjectKeys.requireTenant(tenantId, UUID.randomUUID() + "/projects/file.pdf"));
         assertThrows(ApiException.class, () -> ObjectKeys.requireTenant(tenantId, tenantId + "/../secret"));
         assertEquals("photo.png", ObjectKeys.safeFileName("../photo.png"));
+        assertTrue(ObjectKeys.allocate(tenantId, "documents", "Award 1.pdf").startsWith(tenantId + "/documents/"));
+        assertTrue(ObjectKeys.allocate(tenantId, "documents", "Award 1.pdf").endsWith("-Award_1.pdf"));
     }
 }

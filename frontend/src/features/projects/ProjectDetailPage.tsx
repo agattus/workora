@@ -8,6 +8,7 @@ import { useToast } from '../../components/Toast'
 import { ApiClientError, apiFetch, apiFetchPage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import type { ContractRecord, Member, ProjectMemberRecord, ProjectRecord } from '../../lib/types'
+import { DocumentPanel } from '../documents/DocumentPanel'
 import { ContractDateLine } from '../operations/ContractDateLine'
 import { ErrorText, Field, Notice } from '../operations/fields'
 import { contractSchema } from '../operations/schemas'
@@ -20,6 +21,7 @@ export function ProjectDetailPage() {
   const canWrite = hasPermission('projects:write')
   const canReadContracts = hasPermission('contracts:read')
   const canWriteContracts = hasPermission('contracts:write')
+  const canReadDocuments = hasPermission('documents:read')
   const [membershipId, setMembershipId] = useState('')
   const [assignment, setAssignment] = useState('MEMBER')
   const [contract, setContract] = useState({
@@ -172,7 +174,7 @@ export function ProjectDetailPage() {
           <div className="space-y-2">
             {contracts.data?.data.map((item) => (
               <div key={item.id} className="rounded-lg border border-slate-200 p-3 text-sm">
-                <p className="font-medium">{item.contractNumber} · Rev {item.revisionNumber}</p>
+                <p className="font-medium"><Link className="hover:underline" to={`/app/contracts/${item.id}`}>{item.contractNumber} · Rev {item.revisionNumber}</Link></p>
                 <p className="text-slate-600">{item.contractType} · {item.currency} {item.originalValue} · revised {item.revisedValue} · {item.status}</p>
                 <ContractDateLine awardDate={item.awardDate} commencementDate={item.commencementDate} completionDate={item.completionDate} />
                 {canWriteContracts && <Button className="mt-2" variant="secondary" onClick={() => revise.mutate(item.id)} disabled={revise.isPending}>New revision</Button>}
@@ -205,6 +207,11 @@ export function ProjectDetailPage() {
               </div>
             </div>
           )}
+        </Card>
+      )}
+      {canReadDocuments && (
+        <Card>
+          <DocumentPanel entityType="PROJECT" entityId={record.id} />
         </Card>
       )}
       {error && <ErrorText>{error}</ErrorText>}
