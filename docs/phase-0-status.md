@@ -30,7 +30,7 @@ Phase 0 foundation is implemented. Later phases are not started.
 ## Remaining Phase 0 gaps
 
 - SMTP is not configured. Invitation and reset messages go to a local mail outbox. Development links are returned only when explicitly enabled.
-- Company logos are stored on a local volume, not S3. Object storage is planned for Phase 4.
+- Local development stores company logos on disk. Production should use private S3-compatible object storage because the Render filesystem is ephemeral.
 - Testcontainers dependencies are present, but automated tests currently run against a local/Compose PostgreSQL `workora_test` database.
 - Dark theme is token-ready only; Phase 0 ships the light theme.
 - Global search covers people, which is the only searchable Phase 0 record type.

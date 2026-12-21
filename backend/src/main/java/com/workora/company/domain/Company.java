@@ -263,4 +263,10 @@ public class Company {
         this.logoContentType = logoContentType;
         this.updatedAt = now;
     }
+
+    public void clearLogo(Instant now) {
+        this.logoPath = null;
+        this.logoContentType = null;
+        this.updatedAt = now;
+    }
 }

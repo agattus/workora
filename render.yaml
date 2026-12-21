@@ -26,3 +26,17 @@ services:
         sync: false
       - key: WORKORA_PUBLIC_APP_URL
         sync: false
+      - key: WORKORA_STORAGE_PROVIDER
+        sync: false
+      - key: WORKORA_S3_BUCKET
+        sync: false
+      - key: WORKORA_S3_REGION
+        sync: false
+      - key: WORKORA_S3_ENDPOINT
+        sync: false
+      - key: WORKORA_S3_ACCESS_KEY
+        sync: false
+      - key: WORKORA_S3_SECRET_KEY
+        sync: false
+      - key: WORKORA_S3_PATH_STYLE
+        value: "true"

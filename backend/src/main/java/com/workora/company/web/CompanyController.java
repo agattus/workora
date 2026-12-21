@@ -8,6 +8,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -43,6 +44,12 @@ public class CompanyController {
     @PreAuthorize("hasAuthority('company:write')")
     public ApiResponse<CompanyDtos.CompanyResponse> uploadLogo(@RequestPart("file") MultipartFile file) {
         return ApiResponse.ok(companyService.uploadLogo(file));
+    }
+
+    @DeleteMapping("/logo")
+    @PreAuthorize("hasAuthority('company:write')")
+    public ApiResponse<CompanyDtos.CompanyResponse> removeLogo() {
+        return ApiResponse.ok(companyService.removeLogo());
     }
 
     @GetMapping("/logo")
