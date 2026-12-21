@@ -37,6 +37,9 @@ public class UserAccount {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -56,6 +59,7 @@ public class UserAccount {
         this.fullName = fullName;
         this.phone = phone;
         this.status = UserStatus.ACTIVE;
+        this.tokenVersion = 0;
         this.createdAt = now;
         this.updatedAt = now;
     }
@@ -88,6 +92,10 @@ public class UserAccount {
         return lastLoginAt;
     }
 
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
     public void markLogin(Instant now) {
         this.lastLoginAt = now;
         this.updatedAt = now;
@@ -95,6 +103,7 @@ public class UserAccount {
 
     public void updatePassword(String passwordHash, Instant now) {
         this.passwordHash = passwordHash;
+        this.tokenVersion = this.tokenVersion + 1;
         this.updatedAt = now;
     }
 

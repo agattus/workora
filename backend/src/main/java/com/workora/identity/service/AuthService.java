@@ -57,6 +57,7 @@ public class AuthService {
     private final TokenHasher tokenHasher;
     private final AuditService auditService;
     private final MailDeliveryService mailDeliveryService;
+    private final RefreshTokenFamilyService refreshTokenFamilyService;
     private final Clock clock;
 
     public AuthService(
@@ -73,6 +74,7 @@ public class AuthService {
             TokenHasher tokenHasher,
             AuditService auditService,
             MailDeliveryService mailDeliveryService,
+            RefreshTokenFamilyService refreshTokenFamilyService,
             Clock clock
     ) {
         this.properties = properties;
@@ -88,6 +90,7 @@ public class AuthService {
         this.tokenHasher = tokenHasher;
         this.auditService = auditService;
         this.mailDeliveryService = mailDeliveryService;
+        this.refreshTokenFamilyService = refreshTokenFamilyService;
         this.clock = clock;
     }
 
@@ -159,8 +162,13 @@ public class AuthService {
             throw ApiException.unauthorized("Refresh token is missing");
         }
         Instant now = clock.instant();
-        RefreshToken stored = refreshTokenRepository.findByTokenHash(tokenHasher.hash(raw))
+        RefreshToken stored = refreshTokenRepository.findByTokenHashForUpdate(tokenHasher.hash(raw))
                 .orElseThrow(() -> ApiException.unauthorized("Refresh token is invalid"));
+        if (stored.wasConsumed()) {
+            refreshTokenFamilyService.revokeFamily(stored.getFamilyId(), now);
+            auditService.record(null, stored.getUserId(), "REFRESH_TOKEN_REUSE", "user", stored.getUserId(), Map.of());
+            throw ApiException.unauthorized("Refresh token is invalid");
+        }
         if (!stored.isActive(now)) {
             throw ApiException.unauthorized("Refresh token is invalid");
         }
@@ -170,17 +178,25 @@ public class AuthService {
             stored.revoke(now, null);
             throw ApiException.unauthorized("Account or membership is inactive");
         }
-        stored.revoke(now, null);
-        return issueSession(membership.getUser(), membership, request, response);
+        IssuedRefresh replacement = persistRefreshToken(
+                membership.getUser(), membership, request, stored.getFamilyId(), now);
+        stored.revoke(now, replacement.id());
+        writeRefreshCookie(response, replacement.raw());
+        return toTokenResponse(membership.getUser(), membership);
     }
 
     @Transactional
     public void logout(HttpServletRequest request, HttpServletResponse response) {
         String raw = readRefreshCookie(request);
         if (raw != null) {
-            refreshTokenRepository.findByTokenHash(tokenHasher.hash(raw)).ifPresent(token -> {
-                token.revoke(clock.instant(), null);
-                auditService.record(null, token.getUserId(), "LOGOUT", "user", token.getUserId(), Map.of());
+            refreshTokenRepository.findByTokenHashForUpdate(tokenHasher.hash(raw)).ifPresent(token -> {
+                Instant now = clock.instant();
+                refreshTokenRepository.revokeFamily(token.getFamilyId(), now);
+                if (token.wasConsumed()) {
+                    auditService.record(null, token.getUserId(), "REFRESH_TOKEN_REUSE", "user", token.getUserId(), Map.of());
+                } else {
+                    auditService.record(null, token.getUserId(), "LOGOUT", "user", token.getUserId(), Map.of());
+                }
             });
         }
         clearRefreshCookie(response);
@@ -256,22 +272,42 @@ public class AuthService {
 
     public AuthDtos.TokenResponse issueSession(UserAccount user, Membership membership, HttpServletRequest request,
                                                HttpServletResponse response) {
-        String access = jwtService.createAccessToken(
-                user.getId(), membership.getId(), membership.getTenantId(), membership.getRole().getCode());
-        String rawRefresh = tokenHasher.newToken();
         Instant now = clock.instant();
-        RefreshToken refreshToken = new RefreshToken(
+        IssuedRefresh issued = persistRefreshToken(user, membership, request, UUID.randomUUID(), now);
+        writeRefreshCookie(response, issued.raw());
+        return toTokenResponse(user, membership);
+    }
+
+    private IssuedRefresh persistRefreshToken(
+            UserAccount user,
+            Membership membership,
+            HttpServletRequest request,
+            UUID familyId,
+            Instant now
+    ) {
+        String rawRefresh = tokenHasher.newToken();
+        RefreshToken refreshToken = refreshTokenRepository.save(new RefreshToken(
                 UUID.randomUUID(),
                 user.getId(),
                 membership.getId(),
+                familyId,
                 tokenHasher.hash(rawRefresh),
                 now.plus(Duration.ofDays(properties.getJwt().getRefreshTokenDays())),
                 truncate(request.getHeader(HttpHeaders.USER_AGENT), 500),
                 request.getRemoteAddr(),
                 now
+        ));
+        return new IssuedRefresh(refreshToken.getId(), rawRefresh);
+    }
+
+    private AuthDtos.TokenResponse toTokenResponse(UserAccount user, Membership membership) {
+        String access = jwtService.createAccessToken(
+                user.getId(),
+                membership.getId(),
+                membership.getTenantId(),
+                membership.getRole().getCode(),
+                user.getTokenVersion()
         );
-        refreshTokenRepository.save(refreshToken);
-        writeRefreshCookie(response, rawRefresh);
         Tenant tenant = tenantRepository.findById(membership.getTenantId()).orElseThrow();
         TenantContext.Snapshot snapshot = new TenantContext.Snapshot(
                 user.getId(),
@@ -288,6 +324,9 @@ public class AuthService {
                 properties.getJwt().getAccessTokenMinutes() * 60L,
                 toSessionUser(user, snapshot, tenant)
         );
+    }
+
+    private record IssuedRefresh(UUID id, String raw) {
     }
 
     private AuthDtos.SessionUser toSessionUser(UserAccount user, TenantContext.Snapshot snapshot, Tenant tenant) {

@@ -4,9 +4,19 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
 let accessToken: string | null = null
 let refreshPromise: Promise<string | null> | null = null
+let sessionClearedHandler: (() => void) | null = null
 
 export function setAccessToken(token: string | null) {
   accessToken = token
+}
+
+export function setSessionClearedHandler(handler: (() => void) | null) {
+  sessionClearedHandler = handler
+}
+
+function clearAuthenticatedSession() {
+  setAccessToken(null)
+  sessionClearedHandler?.()
 }
 
 export function getAccessToken() {
@@ -53,12 +63,16 @@ async function refreshAccessToken(): Promise<string | null> {
     })
       .then(async (response) => {
         if (!response.ok) {
-          setAccessToken(null)
+          clearAuthenticatedSession()
           return null
         }
         const data = await parseResponse<TokenResponse>(response)
         setAccessToken(data.accessToken)
         return data.accessToken
+      })
+      .catch(() => {
+        clearAuthenticatedSession()
+        return null
       })
       .finally(() => {
         refreshPromise = null
