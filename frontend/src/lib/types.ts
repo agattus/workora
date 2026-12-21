@@ -150,3 +150,65 @@ export interface SearchHit {
   title: string
   subtitle: string
 }
+
+export interface ClientRecord {
+  id: string
+  displayName: string
+  contactName: string | null
+  email: string | null
+  phone: string | null
+  billingLine1: string | null
+  billingLine2: string | null
+  billingCity: string | null
+  billingState: string | null
+  billingPostalCode: string | null
+  billingCountry: string | null
+  status: 'ACTIVE' | 'INACTIVE'
+  updatedAt: string
+  version: number
+}
+
+export interface ProjectRecord {
+  id: string
+  projectNumber: string
+  name: string
+  description: string | null
+  clientId: string
+  clientName: string
+  status: string
+  managerMembershipId: string
+  managerName: string
+  plannedStartDate: string | null
+  plannedCompletionDate: string | null
+  updatedAt: string
+  version: number
+}
+
+export interface ProjectMemberRecord {
+  id: string
+  membershipId: string
+  fullName: string
+  email: string
+  assignment: string
+  primary: boolean
+}
+
+export interface ContractRecord {
+  id: string
+  projectId: string
+  projectNumber: string
+  projectName: string
+  contractNumber: string
+  revisionNumber: number
+  supersedesContractId: string | null
+  contractType: string
+  currency: string
+  originalValue: string
+  revisedValue: string
+  awardDate: string | null
+  commencementDate: string | null
+  completionDate: string | null
+  status: string
+  updatedAt: string
+  version: number
+}

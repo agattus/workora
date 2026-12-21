@@ -3,7 +3,11 @@ import { InvitePage } from '../features/auth/InvitePage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ResetConfirmPage, ResetRequestPage } from '../features/auth/ResetPasswordPages'
 import { SetupPage } from '../features/auth/SetupPage'
+import { ClientsPage } from '../features/clients/ClientsPage'
+import { ContractsPage } from '../features/contracts/ContractsPage'
 import { CompanySettingsPage } from '../features/company/CompanySettingsPage'
+import { ProjectDetailPage } from '../features/projects/ProjectDetailPage'
+import { ProjectsPage } from '../features/projects/ProjectsPage'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { AuditPage } from '../features/settings/AuditPage'
 import { SettingsLayout } from '../features/settings/SettingsLayout'
@@ -28,6 +32,10 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: 'overview', element: <OverviewPage /> },
+          { path: 'clients', element: <ClientsPage /> },
+          { path: 'projects', element: <ProjectsPage /> },
+          { path: 'projects/:projectId', element: <ProjectDetailPage /> },
+          { path: 'contracts', element: <ContractsPage /> },
           ...Object.entries(laterPhaseCopy).map(([path, copy]) => ({
             path,
             element: <UnavailablePage title={copy.title} phase={copy.phase} />,
