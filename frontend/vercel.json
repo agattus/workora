@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/api/:path*", "destination": "https://workora-api-kvv0.onrender.com/api/:path*" },
+    { "source": "/actuator/:path*", "destination": "https://workora-api-kvv0.onrender.com/actuator/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
