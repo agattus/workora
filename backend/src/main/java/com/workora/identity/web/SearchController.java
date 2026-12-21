@@ -23,7 +23,7 @@ public class SearchController {
     }
 
     @GetMapping
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('members:read')")
     public ApiResponse<List<SearchHit>> search(@RequestParam String q) {
         String query = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
         if (query.length() < 2) {

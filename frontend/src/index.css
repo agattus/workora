@@ -22,3 +22,11 @@ body {
   outline: 2px solid #315bdd;
   outline-offset: 2px;
 }
+
+select:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #315bdd;
+  outline-offset: 2px;
+}

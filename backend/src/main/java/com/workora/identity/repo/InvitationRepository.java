@@ -19,4 +19,6 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     Optional<Invitation> findByTenantIdAndEmailIgnoreCaseAndStatus(UUID tenantId, String email, InvitationStatus status);
 
     long countByTenantIdAndStatus(UUID tenantId, InvitationStatus status);
+
+    long countByTenantId(UUID tenantId);
 }

@@ -13,8 +13,8 @@ import { useAuth } from '../../lib/auth'
 import type { Company } from '../../lib/types'
 
 const schema = z.object({
-  legalName: z.string().min(2),
-  displayName: z.string().min(2),
+  legalName: z.string().min(2, 'Legal name must be at least 2 characters'),
+  displayName: z.string().min(2, 'Display name must be at least 2 characters'),
   addressLine1: z.string().optional(),
   addressLine2: z.string().optional(),
   city: z.string().optional(),
@@ -22,15 +22,15 @@ const schema = z.object({
   postalCode: z.string().optional(),
   country: z.string().optional(),
   phone: z.string().optional(),
-  email: z.string().email().or(z.literal('')),
+  email: z.string().email('Enter a valid email').or(z.literal('')),
   website: z.string().optional(),
   taxRegistrationNumber: z.string().optional(),
   businessType: z.string().optional(),
-  financialYearStartMonth: z.coerce.number().min(1).max(12),
-  currency: z.string().length(3),
-  dateFormat: z.string().min(1),
-  language: z.string().min(1),
-  timezone: z.string().min(1),
+  financialYearStartMonth: z.coerce.number().min(1, 'Choose a month from 1 to 12').max(12, 'Choose a month from 1 to 12'),
+  currency: z.string().length(3, 'Use a 3-letter currency code'),
+  dateFormat: z.string().min(1, 'Date format is required'),
+  language: z.string().min(1, 'Language is required'),
+  timezone: z.string().min(1, 'Timezone is required'),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -97,8 +97,8 @@ export function CompanySettingsPage() {
     onError: (error: Error) => toast.push(error.message, 'error'),
   })
 
-  if (company.isLoading) return <div className="h-40 animate-pulse rounded-2xl bg-white" />
-  if (!company.data) return <Card>Unable to load company settings.</Card>
+  if (company.isLoading) return <div className="h-40 animate-pulse rounded-2xl bg-white" aria-busy="true" />
+  if (company.isError || !company.data) return <Card>Unable to load company settings. Refresh the page to try again.</Card>
 
   return (
     <div className="space-y-6">
@@ -122,6 +122,7 @@ export function CompanySettingsPage() {
                     await apiFetch<Company>('/company/logo', { method: 'POST', body })
                     toast.push('Logo updated')
                     queryClient.invalidateQueries({ queryKey: ['company'] })
+                    queryClient.invalidateQueries({ queryKey: ['overview'] })
                   } catch (error) {
                     toast.push(error instanceof Error ? error.message : 'Logo upload failed', 'error')
                   }
@@ -154,13 +155,22 @@ export function CompanySettingsPage() {
           ] as const).map(([name, label]) => (
             <div key={name}>
               <Label htmlFor={name}>{label}</Label>
-              <Input id={name} disabled={!canWrite} {...form.register(name)} />
+              <Input id={name} disabled={!canWrite} aria-invalid={Boolean(form.formState.errors[name])} {...form.register(name)} />
+              {form.formState.errors[name] && (
+                <p className="mt-1 text-sm text-red-600">{form.formState.errors[name]?.message}</p>
+              )}
             </div>
           ))}
           <div>
             <Label htmlFor="financialYearStartMonth">Financial year start month</Label>
             <Input id="financialYearStartMonth" type="number" min={1} max={12} disabled={!canWrite} {...form.register('financialYearStartMonth')} />
+            {form.formState.errors.financialYearStartMonth && (
+              <p className="mt-1 text-sm text-red-600">{form.formState.errors.financialYearStartMonth.message}</p>
+            )}
           </div>
+          {save.isError && (
+            <p className="md:col-span-2 text-sm text-red-600">{save.error.message}</p>
+          )}
           {canWrite && (
             <div className="md:col-span-2">
               <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save company profile'}</Button>

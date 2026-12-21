@@ -20,20 +20,21 @@ export interface NavItem {
   label: string
   icon: LucideIcon
   permission?: string
+  comingSoon?: boolean
 }
 
 export const primaryNav: NavItem[] = [
   { to: '/app/overview', label: 'Overview', icon: LayoutDashboard },
-  { to: '/app/projects', label: 'Projects', icon: FolderKanban },
-  { to: '/app/workforce', label: 'Workforce', icon: Users },
-  { to: '/app/sites', label: 'Site Operations', icon: ClipboardList },
-  { to: '/app/inventory', label: 'Inventory', icon: Package },
-  { to: '/app/procurement', label: 'Procurement', icon: ShoppingCart },
-  { to: '/app/finance', label: 'Finance', icon: Wallet },
-  { to: '/app/billing', label: 'Billing', icon: Receipt },
-  { to: '/app/documents', label: 'Documents', icon: FileText },
-  { to: '/app/reports', label: 'Reports', icon: Briefcase },
-  { to: '/app/ai', label: 'Workora AI', icon: Sparkles },
+  { to: '/app/projects', label: 'Projects', icon: FolderKanban, comingSoon: true },
+  { to: '/app/workforce', label: 'Workforce', icon: Users, comingSoon: true },
+  { to: '/app/sites', label: 'Site Operations', icon: ClipboardList, comingSoon: true },
+  { to: '/app/inventory', label: 'Inventory', icon: Package, comingSoon: true },
+  { to: '/app/procurement', label: 'Procurement', icon: ShoppingCart, comingSoon: true },
+  { to: '/app/finance', label: 'Finance', icon: Wallet, comingSoon: true },
+  { to: '/app/billing', label: 'Billing', icon: Receipt, comingSoon: true },
+  { to: '/app/documents', label: 'Documents', icon: FileText, comingSoon: true },
+  { to: '/app/reports', label: 'Reports', icon: Briefcase, comingSoon: true },
+  { to: '/app/ai', label: 'Workora AI', icon: Sparkles, comingSoon: true },
   { to: '/app/settings/company', label: 'Settings', icon: Settings, permission: 'company:read' },
 ]
 
