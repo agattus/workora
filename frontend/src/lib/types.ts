@@ -233,3 +233,56 @@ export interface DocumentConfig {
   allowedExtensions: string[]
   scanDisclaimer: string
 }
+
+export type SiteStatus = 'PLANNED' | 'ACTIVE' | 'ON_HOLD' | 'COMPLETED' | 'CANCELLED'
+export type SiteAssignmentRole = 'SUPERVISOR' | 'MEMBER' | 'VIEWER'
+
+export interface SiteAssignmentSummary {
+  assignmentId: string
+  membershipId: string
+  fullName: string
+  assignment: SiteAssignmentRole
+}
+
+export interface SiteRecord {
+  id: string
+  projectId: string
+  projectNumber: string
+  projectName: string
+  name: string
+  siteCode: string
+  description: string | null
+  addressLine1: string | null
+  addressLine2: string | null
+  city: string | null
+  state: string | null
+  postalCode: string | null
+  country: string | null
+  locationLabel: string | null
+  latitude: number | null
+  longitude: number | null
+  status: SiteStatus
+  startDate: string | null
+  expectedCompletionDate: string | null
+  currentAssignments: SiteAssignmentSummary[]
+  updatedAt: string
+  version: number
+}
+
+export interface SiteAssignmentRecord {
+  id: string
+  siteId: string
+  membershipId: string
+  fullName: string
+  email: string
+  assignment: SiteAssignmentRole
+  startsAt: string
+  endsAt: string | null
+  assignedByMembershipId: string
+  assignedByName: string
+  endedByMembershipId: string | null
+  endedByName: string | null
+  endReason: string | null
+  note: string | null
+  current: boolean
+}

@@ -44,3 +44,27 @@ export const contractSchema = z
     message: 'Completion date cannot be before the commencement date',
     path: ['completionDate'],
   })
+
+export const siteSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Site name is required').max(200),
+    siteCode: z.string().trim().regex(/^[A-Za-z0-9._-]{2,64}$/, 'Use 2–64 letters, numbers, dots, underscores, or hyphens'),
+    description: z.string().max(4000).optional(),
+    addressLine1: z.string().max(200).optional(),
+    city: z.string().max(100).optional(),
+    country: z.string().max(100).optional(),
+    locationLabel: z.string().max(200).optional(),
+    latitude: z.string().optional(),
+    longitude: z.string().optional(),
+    status: z.enum(['PLANNED', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED']),
+    startDate: z.string().optional(),
+    expectedCompletionDate: z.string().optional(),
+  })
+  .refine((value) => dateOrder(value.startDate, value.expectedCompletionDate), {
+    message: 'Expected completion cannot be before the start date',
+    path: ['expectedCompletionDate'],
+  })
+  .refine((value) => Boolean(value.latitude?.trim()) === Boolean(value.longitude?.trim()), {
+    message: 'Latitude and longitude must both be set or both empty',
+    path: ['longitude'],
+  })

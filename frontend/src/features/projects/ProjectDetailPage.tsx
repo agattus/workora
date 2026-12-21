@@ -7,11 +7,13 @@ import { Input } from '../../components/ui/input'
 import { useToast } from '../../components/Toast'
 import { ApiClientError, apiFetch, apiFetchPage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
-import type { ContractRecord, Member, ProjectMemberRecord, ProjectRecord } from '../../lib/types'
+import type { ContractRecord, Member, ProjectMemberRecord, ProjectRecord, SiteRecord } from '../../lib/types'
 import { DocumentPanel } from '../documents/DocumentPanel'
 import { ContractDateLine } from '../operations/ContractDateLine'
 import { ErrorText, Field, Notice } from '../operations/fields'
-import { contractSchema } from '../operations/schemas'
+import { contractSchema, siteSchema } from '../operations/schemas'
+import { emptySiteForm, SiteForm, sitePayload } from '../sites/SiteForm'
+import { formatSiteDates, supervisorNames } from '../sites/siteDisplay'
 
 export function ProjectDetailPage() {
   const { projectId = '' } = useParams()
@@ -22,6 +24,8 @@ export function ProjectDetailPage() {
   const canReadContracts = hasPermission('contracts:read')
   const canWriteContracts = hasPermission('contracts:write')
   const canReadDocuments = hasPermission('documents:read')
+  const canReadSites = hasPermission('sites:read')
+  const canCreateSites = hasPermission('sites:create')
   const [membershipId, setMembershipId] = useState('')
   const [assignment, setAssignment] = useState('MEMBER')
   const [contract, setContract] = useState({
@@ -36,6 +40,7 @@ export function ProjectDetailPage() {
   })
   const [error, setError] = useState<string | null>(null)
   const [name, setName] = useState('')
+  const [siteForm, setSiteForm] = useState(emptySiteForm())
   const project = useQuery({
     queryKey: ['project', projectId],
     queryFn: () => apiFetch<ProjectRecord>(`/projects/${projectId}`),
@@ -54,6 +59,11 @@ export function ProjectDetailPage() {
     queryKey: ['members', 'assign'],
     queryFn: () => apiFetchPage<Member[]>('/members?page=0&size=100'),
     enabled: canWrite,
+  })
+  const sites = useQuery({
+    queryKey: ['project-sites', projectId],
+    queryFn: () => apiFetchPage<SiteRecord[]>(`/projects/${projectId}/sites?size=50`),
+    enabled: canReadSites && project.isSuccess,
   })
   const saveProject = useMutation({
     mutationFn: () => apiFetch(`/projects/${projectId}`, {
@@ -94,6 +104,20 @@ export function ProjectDetailPage() {
     onSuccess: () => {
       toast.push('Revision created')
       queryClient.invalidateQueries({ queryKey: ['contracts', projectId] })
+    },
+    onError: (reason: Error) => setError(reason.message),
+  })
+  const saveSite = useMutation({
+    mutationFn: () => apiFetch(`/projects/${projectId}/sites`, {
+      method: 'POST',
+      body: JSON.stringify(sitePayload(siteForm)),
+    }),
+    onSuccess: () => {
+      toast.push('Site saved')
+      setSiteForm(emptySiteForm())
+      setError(null)
+      queryClient.invalidateQueries({ queryKey: ['project-sites', projectId] })
+      queryClient.invalidateQueries({ queryKey: ['sites'] })
     },
     onError: (reason: Error) => setError(reason.message),
   })
@@ -165,6 +189,38 @@ export function ProjectDetailPage() {
           </div>
         )}
       </Card>
+      {canReadSites && (
+        <Card className="space-y-4">
+          <h2 className="font-medium">Sites</h2>
+          <p className="text-sm text-slate-600">Work locations on this project. Assignment history is kept on each site.</p>
+          {sites.isLoading && <Notice>Loading sites…</Notice>}
+          {sites.data?.data.length === 0 && <Notice>No sites on this project yet.</Notice>}
+          <div className="space-y-2">
+            {sites.data?.data.map((item) => (
+              <Link key={item.id} to={`/app/sites/${item.id}`} className="block rounded-lg border border-slate-200 p-3 text-sm hover:bg-slate-50">
+                <p className="font-medium">{item.siteCode} · {item.name}</p>
+                <p className="text-slate-600">{item.status.replace('_', ' ')}{formatSiteDates(item) ? ` · ${formatSiteDates(item)}` : ''}{supervisorNames(item) ? ` · ${supervisorNames(item)}` : ''}</p>
+              </Link>
+            ))}
+          </div>
+          {canCreateSites && (
+            <SiteForm
+              value={siteForm}
+              onChange={setSiteForm}
+              onSubmit={() => {
+                const parsed = siteSchema.safeParse(siteForm)
+                if (!parsed.success) {
+                  setError(parsed.error.issues[0]?.message ?? 'Check the site')
+                  return
+                }
+                saveSite.mutate()
+              }}
+              pending={saveSite.isPending}
+              submitLabel="Add site"
+            />
+          )}
+        </Card>
+      )}
       {canReadContracts && (
         <Card className="space-y-4">
           <h2 className="font-medium">Contracts</h2>
