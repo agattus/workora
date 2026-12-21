@@ -13,13 +13,16 @@ import com.workora.tenant.TenantRepository;
 import com.workora.tenant.TenantStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -179,6 +182,221 @@ class ProjectContractApiTest extends WorkoraIntegrationTest {
         mockMvc.perform(get("/api/v1/projects").header("Authorization", "Bearer " + ownerB))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    @Test
+    void clientUpdateIsReadBackAndHiddenFromAnotherTenant() throws Exception {
+        String owner = token(bootstrap("Client Edit", "Owner C", "client-edit@example.com", "ChangeMe_123"));
+        JsonNode created = read(mockMvc.perform(post("/api/v1/clients")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"displayName":"Old Name","contactName":"Ravi","email":"ravi@example.com","phone":"111","billingLine1":"1 Road","billingCity":"Pune","billingCountry":"India","status":"ACTIVE"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn());
+        String clientId = created.path("data").path("id").asText();
+        long version = created.path("data").path("version").asLong();
+
+        mockMvc.perform(patch("/api/v1/clients/" + clientId)
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"displayName":"New Name","contactName":"Meera","email":"meera@example.com","phone":"222","billingLine1":"9 Wharf","billingCity":"Chennai","billingCountry":"India","status":"INACTIVE","version":%d}
+                                """.formatted(version)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/clients/" + clientId).header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.displayName").value("New Name"))
+                .andExpect(jsonPath("$.data.contactName").value("Meera"))
+                .andExpect(jsonPath("$.data.email").value("meera@example.com"))
+                .andExpect(jsonPath("$.data.billingCity").value("Chennai"))
+                .andExpect(jsonPath("$.data.status").value("INACTIVE"));
+
+        String other = otherTenantToken("other-client@example.com");
+        mockMvc.perform(patch("/api/v1/clients/" + clientId)
+                        .header("Authorization", "Bearer " + other)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"displayName":"Stolen","status":"ACTIVE","version":0}
+                                """))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void projectUpdateAndAssignmentStayInsideTheTenant() throws Exception {
+        JsonNode ownerSession = bootstrap("Project Edit", "Owner P", "project-edit@example.com", "ChangeMe_123");
+        String owner = token(ownerSession);
+        UUID tenantId = UUID.fromString(ownerSession.path("user").path("tenantId").asText());
+        Membership employee = member(tenantId, "project-employee@example.com", "Pat Employee", RoleCode.EMPLOYEE);
+        Membership manager = member(tenantId, "project-manager@example.com", "Pat Manager", RoleCode.PROJECT_MANAGER);
+        String employeeToken = loginToken("project-employee@example.com");
+        String managerToken = loginToken("project-manager@example.com");
+        String clientId = createClient(owner, "Edit Client");
+        JsonNode created = read(mockMvc.perform(post("/api/v1/projects")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(projectBody(clientId, "P-EDIT", "Before")))
+                .andExpect(status().isOk())
+                .andReturn());
+        String projectId = created.path("data").path("id").asText();
+        long version = created.path("data").path("version").asLong();
+
+        mockMvc.perform(patch("/api/v1/projects/" + projectId)
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"projectNumber":"P-EDIT","name":"After","description":"Updated scope","clientId":"%s","status":"ON_HOLD","plannedStartDate":"2026-03-01","plannedCompletionDate":"2026-09-30","version":%d}
+                                """.formatted(clientId, version)))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/projects/" + projectId).header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("After"))
+                .andExpect(jsonPath("$.data.description").value("Updated scope"))
+                .andExpect(jsonPath("$.data.status").value("ON_HOLD"))
+                .andExpect(jsonPath("$.data.plannedStartDate").value("2026-03-01"))
+                .andExpect(jsonPath("$.data.plannedCompletionDate").value("2026-09-30"))
+                .andExpect(jsonPath("$.data.originalValue").doesNotExist());
+
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/members")
+                        .header("Authorization", "Bearer " + employeeToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"membershipId":"%s","assignment":"MEMBER","primary":false}
+                                """.formatted(employee.getId())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/members")
+                        .header("Authorization", "Bearer " + managerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"membershipId":"%s","assignment":"MEMBER","primary":false}
+                                """.formatted(employee.getId())))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/members")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"membershipId":"%s","assignment":"MANAGER","primary":true}
+                                """.formatted(manager.getId())))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/members")
+                        .header("Authorization", "Bearer " + managerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"membershipId":"%s","assignment":"MEMBER","primary":false}
+                                """.formatted(employee.getId())))
+                .andExpect(status().isOk());
+
+        Membership outsider = member(otherTenant("foreign-owner@example.com").getId(), "foreign-employee@example.com", "Outsider", RoleCode.EMPLOYEE);
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/members")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"membershipId":"%s","assignment":"MEMBER","primary":false}
+                                """.formatted(outsider.getId())))
+                .andExpect(status().isNotFound());
+        assertThrows(DataAccessException.class, () -> jdbcTemplate.update("""
+                insert into project_members (id, tenant_id, project_id, membership_id, assignment, created_at)
+                values (?, ?, ?, ?, 'MEMBER', now())
+                """, UUID.randomUUID(), tenantId, UUID.fromString(projectId), outsider.getId()));
+    }
+
+    @Test
+    void contractDatesAndRevisionsStayOnTheSameProject() throws Exception {
+        String owner = token(bootstrap("Contract Dates", "Owner D", "contract-dates@example.com", "ChangeMe_123"));
+        String clientId = createClient(owner, "Date Client");
+        String projectId = createProject(owner, clientId, "P-DATE", "Dated job");
+        String otherProject = createProject(owner, clientId, "P-OTHER", "Other job");
+        JsonNode created = read(mockMvc.perform(post("/api/v1/contracts")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(contractBody(projectId, "C-DATE", "100000.00", "ACTIVE", null)))
+                .andExpect(status().isOk())
+                .andReturn());
+        String contractId = created.path("data").path("id").asText();
+        mockMvc.perform(get("/api/v1/contracts/" + contractId).header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.awardDate").value("2026-01-15"))
+                .andExpect(jsonPath("$.data.commencementDate").value("2026-02-01"))
+                .andExpect(jsonPath("$.data.completionDate").value("2026-12-31"))
+                .andExpect(jsonPath("$.data.currency").value("INR"))
+                .andExpect(jsonPath("$.data.originalValue").value("100000.00"));
+
+        JsonNode revision = read(mockMvc.perform(post("/api/v1/contracts/" + contractId + "/revisions")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andReturn());
+        mockMvc.perform(get("/api/v1/contracts/" + contractId).header("Authorization", "Bearer " + owner))
+                .andExpect(jsonPath("$.data.revisionNumber").value(1))
+                .andExpect(jsonPath("$.data.originalValue").value("100000.00"))
+                .andExpect(jsonPath("$.data.awardDate").value("2026-01-15"));
+        assertEquals(contractId, revision.path("data").path("supersedesContractId").asText());
+        assertEquals(projectId, revision.path("data").path("projectId").asText());
+
+        mockMvc.perform(patch("/api/v1/contracts/" + revision.path("data").path("id").asText())
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(contractBody(otherProject, "C-DATE", "100000.00", "DRAFT", 0)))
+                .andExpect(status().isBadRequest());
+
+        String other = otherTenantToken("other-contract@example.com");
+        mockMvc.perform(post("/api/v1/contracts/" + contractId + "/revisions")
+                        .header("Authorization", "Bearer " + other))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminSeesTenantProjectsAndCannotCrossTenants() throws Exception {
+        JsonNode ownerSession = bootstrap("Admin Scope", "Owner A", "admin-scope@example.com", "ChangeMe_123");
+        String owner = token(ownerSession);
+        UUID tenantId = UUID.fromString(ownerSession.path("user").path("tenantId").asText());
+        member(tenantId, "admin-user@example.com", "Ada Admin", RoleCode.ADMIN);
+        String admin = loginToken("admin-user@example.com");
+        String clientId = createClient(owner, "Admin Client");
+        String projectId = createProject(owner, clientId, "P-ADMIN", "Company project");
+
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + admin))
+                .andExpect(jsonPath("$.data.role").value("ADMIN"))
+                .andExpect(jsonPath("$.data.permissions[?(@ == 'projects:write')]").exists())
+                .andExpect(jsonPath("$.data.permissions[?(@ == 'contracts:write')]").exists());
+        mockMvc.perform(get("/api/v1/projects/" + projectId).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Company project"));
+
+        Tenant other = otherTenant("admin-other@example.com");
+        Membership foreign = membershipRepository.findAll().stream()
+                .filter(item -> item.getTenantId().equals(other.getId()))
+                .findFirst()
+                .orElseThrow();
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/members")
+                        .header("Authorization", "Bearer " + admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"membershipId":"%s","assignment":"MEMBER","primary":false}
+                                """.formatted(foreign.getId())))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/projects").header("Authorization", "Bearer " + loginToken("admin-other@example.com")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+        Integer constraint = jdbcTemplate.queryForObject(
+                "select count(*) from pg_constraint where conname = 'fk_project_members_membership_tenant'", Integer.class);
+        assertEquals(1, constraint);
+    }
+
+    private Tenant otherTenant(String email) {
+        Instant now = Instant.now();
+        Tenant tenant = tenantRepository.save(new Tenant(UUID.randomUUID(), "Other " + email, "other-" + email.hashCode(), TenantStatus.ACTIVE, now));
+        UserAccount user = userAccountRepository.save(new UserAccount(
+                UUID.randomUUID(), email, passwordEncoder.encode("ChangeMe_123"), "Other Owner", null, now));
+        membershipRepository.save(new Membership(
+                UUID.randomUUID(), tenant.getId(), user, roleRepository.findByCode(RoleCode.OWNER).orElseThrow(), now));
+        return tenant;
+    }
+
+    private String otherTenantToken(String email) throws Exception {
+        otherTenant(email);
+        return loginToken(email);
     }
 
     private Membership member(UUID tenantId, String email, String name, RoleCode role) {
