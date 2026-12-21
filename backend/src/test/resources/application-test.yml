@@ -1,0 +1,37 @@
+spring:
+  datasource:
+    url: ${WORKORA_TEST_DATASOURCE_URL:jdbc:postgresql://localhost:5432/workora_test}
+    username: ${WORKORA_TEST_DATASOURCE_USERNAME:workora}
+    password: ${WORKORA_TEST_DATASOURCE_PASSWORD:workora_local_dev}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+workora:
+  jwt:
+    secret: test-secret-must-be-at-least-32-characters-long
+    access-token-minutes: 15
+    refresh-token-days: 14
+    issuer: workora
+  bootstrap:
+    enabled: true
+  invitations:
+    expose-link: true
+    ttl-hours: 72
+  password-reset:
+    ttl-minutes: 30
+    expose-link: true
+  cors:
+    allowed-origins: http://localhost:5173
+  cookie:
+    secure: false
+    refresh-name: workora_refresh
+  storage:
+    local-dir: ./target/test-storage
+  mail:
+    outbox-dir: ./target/test-mail
+  public-app-url: http://localhost:5173
+  rate-limit:
+    auth-requests-per-minute: 1000

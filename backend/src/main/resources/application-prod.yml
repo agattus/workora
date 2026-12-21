@@ -1,0 +1,20 @@
+workora:
+  bootstrap:
+    enabled: ${WORKORA_BOOTSTRAP_ENABLED:false}
+  invitations:
+    expose-link: false
+  password-reset:
+    expose-link: false
+  cookie:
+    secure: true
+
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false
+
+logging:
+  level:
+    com.workora: INFO
+    org.springframework.security: WARN

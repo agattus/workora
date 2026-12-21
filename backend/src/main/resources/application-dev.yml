@@ -1,0 +1,13 @@
+workora:
+  bootstrap:
+    enabled: ${WORKORA_BOOTSTRAP_ENABLED:true}
+  invitations:
+    expose-link: ${WORKORA_INVITATION_EXPOSE_LINK:true}
+  password-reset:
+    expose-link: ${WORKORA_INVITATION_EXPOSE_LINK:true}
+  cookie:
+    secure: false
+
+logging:
+  level:
+    com.workora: INFO
