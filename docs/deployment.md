@@ -34,3 +34,7 @@ Back up the PostgreSQL volume and the logo storage volume. Do not store JWT secr
 ## Database migrations
 
 Flyway runs on backend startup. Never edit an applied migration; add a new versioned file instead.
+
+## Vercel, Render, and Supabase
+
+See [cloud-deploy.md](cloud-deploy.md). The frontend can run on Vercel, PostgreSQL on Supabase, and the Spring Boot API on Render.

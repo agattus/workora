@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: workora-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: WORKORA_BOOTSTRAP_ENABLED
+        value: "true"
+      - key: WORKORA_INVITATION_EXPOSE_LINK
+        value: "false"
+      - key: WORKORA_COOKIE_SECURE
+        value: "true"
+      - key: WORKORA_DATASOURCE_URL
+        sync: false
+      - key: WORKORA_DATASOURCE_USERNAME
+        sync: false
+      - key: WORKORA_DATASOURCE_PASSWORD
+        sync: false
+      - key: WORKORA_JWT_SECRET
+        sync: false
+      - key: WORKORA_CORS_ORIGINS
+        sync: false
+      - key: WORKORA_PUBLIC_APP_URL
+        sync: false
