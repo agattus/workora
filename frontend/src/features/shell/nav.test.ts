@@ -5,7 +5,9 @@ describe('navigation', () => {
   it('includes honest destinations for later-phase modules', () => {
     expect(primaryNav.map((item) => item.label)).toEqual([
       'Overview',
+      'Clients',
       'Projects',
+      'Contracts',
       'Workforce',
       'Site Operations',
       'Inventory',
@@ -22,7 +24,6 @@ describe('navigation', () => {
   it('marks unimplemented modules as coming soon and keeps Phase 0 modules available', () => {
     const comingSoon = primaryNav.filter((item) => item.comingSoon).map((item) => item.label)
     expect(comingSoon).toEqual([
-      'Projects',
       'Workforce',
       'Site Operations',
       'Inventory',
@@ -35,5 +36,7 @@ describe('navigation', () => {
     ])
     expect(primaryNav.find((item) => item.label === 'Overview')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Settings')?.permission).toBe('company:read')
+    expect(primaryNav.find((item) => item.label === 'Projects')?.comingSoon).toBeUndefined()
+    expect(primaryNav.find((item) => item.label === 'Contracts')?.permission).toBe('contracts:read')
   })
 })

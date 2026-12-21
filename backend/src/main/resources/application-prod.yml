@@ -1,6 +1,8 @@
 workora:
   bootstrap:
     enabled: ${WORKORA_BOOTSTRAP_ENABLED:false}
+  storage:
+    provider: ${WORKORA_STORAGE_PROVIDER:s3}
   invitations:
     expose-link: false
   password-reset:

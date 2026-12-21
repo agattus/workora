@@ -2,6 +2,8 @@ import {
   Briefcase,
   Building2,
   ClipboardList,
+  Contact,
+  FileSignature,
   FileText,
   FolderKanban,
   LayoutDashboard,
@@ -25,7 +27,9 @@ export interface NavItem {
 
 export const primaryNav: NavItem[] = [
   { to: '/app/overview', label: 'Overview', icon: LayoutDashboard },
-  { to: '/app/projects', label: 'Projects', icon: FolderKanban, comingSoon: true },
+  { to: '/app/clients', label: 'Clients', icon: Contact, permission: 'projects:read' },
+  { to: '/app/projects', label: 'Projects', icon: FolderKanban, permission: 'projects:read' },
+  { to: '/app/contracts', label: 'Contracts', icon: FileSignature, permission: 'contracts:read' },
   { to: '/app/workforce', label: 'Workforce', icon: Users, comingSoon: true },
   { to: '/app/sites', label: 'Site Operations', icon: ClipboardList, comingSoon: true },
   { to: '/app/inventory', label: 'Inventory', icon: Package, comingSoon: true },
@@ -39,7 +43,6 @@ export const primaryNav: NavItem[] = [
 ]
 
 export const laterPhaseCopy: Record<string, { title: string; phase: string }> = {
-  projects: { title: 'Projects', phase: 'Phase 1' },
   workforce: { title: 'Workforce', phase: 'Phase 1' },
   sites: { title: 'Site Operations', phase: 'Phase 1' },
   inventory: { title: 'Inventory', phase: 'Phase 2' },
