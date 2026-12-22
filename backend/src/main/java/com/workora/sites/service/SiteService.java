@@ -28,6 +28,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -84,7 +85,7 @@ public class SiteService {
 
     @Transactional
     public SiteDtos.SiteResponse create(UUID projectId, SiteDtos.SaveSiteRequest request) {
-        Project project = siteAccess.requireOpenProject(projectId);
+        Project project = siteAccess.requireLockedOpenProject(projectId);
         Instant now = clock.instant();
         UUID actor = TenantContext.require().membershipId();
         String code = request.siteCode().trim();
@@ -153,6 +154,9 @@ public class SiteService {
 
     @Transactional
     public SiteDtos.SiteAssignmentResponse assign(UUID siteId, SiteDtos.AssignSiteRequest request) {
+        // Lock order: site row, then the current assignment for this membership.
+        // Membership removal locks project → sites by id → assignments, so it waits
+        // here on the site row and cannot deadlock with this path.
         Site site = siteAccess.requireLockedSite(siteId);
         if (!site.getStatus().allowsNewAssignments()) {
             throw ApiException.conflict("SITE_CLOSED", "This site is closed and cannot take new assignments");
@@ -211,7 +215,7 @@ public class SiteService {
 
     @Transactional
     public void endAssignment(UUID siteId, UUID assignmentId, SiteDtos.EndAssignmentRequest request) {
-        Site site = siteAccess.requireSite(siteId);
+        Site site = siteAccess.requireLockedSite(siteId);
         SiteAssignment assignment = assignmentRepository.findByIdAndTenantIdAndSiteId(
                         assignmentId, site.getTenantId(), site.getId())
                 .orElseThrow(() -> ApiException.notFound("Site assignment not found"));
@@ -234,6 +238,48 @@ public class SiteService {
             details.put("note", request.note().trim());
         }
         auditService.record("SITE_ASSIGNMENT_ENDED", "site_assignment", locked.getId(), details);
+    }
+
+    /**
+     * Ends current site assignments for a project member being removed.
+     * The caller must already hold the project row lock.
+     * Lock order continues: sites on this project by id, then those current assignment rows.
+     */
+    @Transactional
+    public List<UUID> endCurrentAssignmentsForProjectMember(Project project, UUID membershipId) {
+        List<UUID> siteIds = siteRepository.findIdsByTenantIdAndProjectIdOrderById(
+                project.getTenantId(), project.getId());
+        if (siteIds.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Site> sites = new LinkedHashMap<>();
+        for (UUID siteId : siteIds) {
+            Site site = siteAccess.requireLockedSite(siteId);
+            if (!site.getProjectId().equals(project.getId()) || !site.getTenantId().equals(project.getTenantId())) {
+                throw ApiException.notFound("Site not found");
+            }
+            sites.put(site.getId(), site);
+        }
+        Instant now = clock.instant();
+        UUID actor = TenantContext.require().membershipId();
+        List<UUID> ended = new ArrayList<>();
+        for (SiteAssignment assignment : assignmentRepository.lockCurrentForMembershipOnSites(
+                project.getTenantId(), membershipId, siteIds)) {
+            assignment.end(actor, SiteAssignmentEndReason.REMOVED, now);
+            assignmentRepository.save(assignment);
+            Site site = sites.get(assignment.getSiteId());
+            auditService.record("SITE_ASSIGNMENT_ENDED", "site_assignment", assignment.getId(), details(site, Map.of(
+                    "membershipId", membershipId.toString(),
+                    "assignment", assignment.getAssignment().name(),
+                    "endReason", SiteAssignmentEndReason.REMOVED.name(),
+                    "endedBecause", "PROJECT_MEMBER_REMOVED",
+                    "actorMembershipId", actor.toString(),
+                    "endedAt", now.toString()
+            )));
+            ended.add(assignment.getId());
+        }
+        assignmentRepository.flush();
+        return ended;
     }
 
     private boolean ensureProjectMembership(Site site, Membership member, SiteAssignmentRole role, Instant now) {

@@ -13,6 +13,7 @@ import com.workora.projects.domain.ProjectStatus;
 import com.workora.projects.dto.ProjectDtos;
 import com.workora.projects.repo.ProjectMemberRepository;
 import com.workora.projects.repo.ProjectRepository;
+import com.workora.sites.service.SiteService;
 import com.workora.tenant.TenantContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,16 +35,18 @@ public class ProjectService {
     private final ProjectMemberRepository projectMemberRepository;
     private final ClientRepository clientRepository;
     private final ProjectAccess projectAccess;
+    private final SiteService siteService;
     private final AuditService auditService;
     private final Clock clock;
 
     public ProjectService(ProjectRepository projectRepository, ProjectMemberRepository projectMemberRepository,
-                          ClientRepository clientRepository, ProjectAccess projectAccess, AuditService auditService,
-                          Clock clock) {
+                          ClientRepository clientRepository, ProjectAccess projectAccess, SiteService siteService,
+                          AuditService auditService, Clock clock) {
         this.projectRepository = projectRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.clientRepository = clientRepository;
         this.projectAccess = projectAccess;
+        this.siteService = siteService;
         this.auditService = auditService;
         this.clock = clock;
     }
@@ -153,12 +157,24 @@ public class ProjectService {
         return toMember(project, member);
     }
 
+    /**
+     * Lock order for membership removal:
+     * 1. the tenant-scoped project row
+     * 2. every site on that project, by site id
+     * 3. current site_assignment rows for this membership on those sites
+     *
+     * Site assign, assignment end, site close, and daily-report submit lock the
+     * site row first and never lock a project after a site, so they wait here
+     * without deadlock. The membership delete and assignment ends share this
+     * transaction so a removed member cannot keep a current assignment.
+     */
     @Transactional
     public void removeMember(UUID projectId, UUID membershipId) {
-        Project project = projectAccess.requireProject(projectId);
+        Project project = projectAccess.requireLockedProject(projectId);
         ProjectMember member = projectMemberRepository
                 .findByTenantIdAndProjectIdAndMembershipId(project.getTenantId(), project.getId(), membershipId)
                 .orElseThrow(() -> ApiException.notFound("Project assignment not found"));
+        Instant now = clock.instant();
         if (project.getManagerMembershipId().equals(membershipId)) {
             ProjectMember replacement = projectMemberRepository
                     .findFirstByTenantIdAndProjectIdAndAssignmentAndMembershipIdNot(
@@ -166,11 +182,17 @@ public class ProjectService {
                     .orElseThrow(() -> ApiException.conflict(
                             "MANAGER_REQUIRED", "Assign another project manager before removing the current one"));
             project.setManagerMembershipId(replacement.getMembershipId());
-            project.touch(clock.instant());
+            project.touch(now);
         }
+        List<UUID> endedAssignmentIds = siteService.endCurrentAssignmentsForProjectMember(project, membershipId);
         projectMemberRepository.delete(member);
-        auditService.record("PROJECT_MEMBER_REMOVED", "project", project.getId(),
-                Map.of("membershipId", membershipId.toString()));
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("membershipId", membershipId.toString());
+        details.put("endedAssignmentIds", endedAssignmentIds.stream().map(UUID::toString).toList());
+        details.put("endedAssignmentCount", endedAssignmentIds.size());
+        details.put("actorMembershipId", TenantContext.require().membershipId().toString());
+        details.put("endedAt", now.toString());
+        auditService.record("PROJECT_MEMBER_REMOVED", "project", project.getId(), details);
     }
 
     private ProjectMember assign(Project project, UUID membershipId, ProjectAssignment assignment, Instant now) {
