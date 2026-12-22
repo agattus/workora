@@ -503,6 +503,80 @@ class TenderApiTest extends WorkoraIntegrationTest {
         assertEquals(1, inserted);
     }
 
+    @Test
+    void terminalTendersRejectCasualTransitionsAndRequireReasonToReopen() throws Exception {
+        String owner = token(bootstrap("Terminal Co", "Owner T", "tender-terminal@example.com", "ChangeMe_123"));
+
+        JsonNode notAwarded = read(mockMvc.perform(post("/api/v1/tenders")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tenderBody("NIT-800", "Yard lighting package", "OPEN", null, null, null, null)))
+                .andExpect(status().isOk())
+                .andReturn());
+        String notAwardedId = notAwarded.path("data").path("id").asText();
+        long version = notAwarded.path("data").path("version").asLong();
+        version = transition(owner, notAwardedId, "UNDER_REVIEW", false, null, version);
+        version = transition(owner, notAwardedId, "READY_TO_SUBMIT", false, null, version);
+        version = transition(owner, notAwardedId, "SUBMITTED", false, null, version);
+        version = transition(owner, notAwardedId, "NOT_AWARDED", false, "Bid not accepted", version);
+
+        mockMvc.perform(post("/api/v1/tenders/" + notAwardedId + "/status")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(statusBody("UNDER_REVIEW", false, "try again", version)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TENDER_STATUS"));
+        mockMvc.perform(post("/api/v1/tenders/" + notAwardedId + "/status")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(statusBody("READY_TO_SUBMIT", false, null, version)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TENDER_STATUS"));
+        mockMvc.perform(post("/api/v1/tenders/" + notAwardedId + "/status")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(statusBody("UNDER_REVIEW", true, "   ", version)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+        mockMvc.perform(post("/api/v1/tenders/" + notAwardedId + "/status")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(statusBody("DRAFT", true, "back to draft", version)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TENDER_STATUS"));
+        transition(owner, notAwardedId, "UNDER_REVIEW", true, "Award decision withdrawn", version);
+
+        JsonNode cancelled = read(mockMvc.perform(post("/api/v1/tenders")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tenderBody("NIT-801", "Compound wall package", "OPEN", null, null, null, null)))
+                .andExpect(status().isOk())
+                .andReturn());
+        String cancelledId = cancelled.path("data").path("id").asText();
+        long cancelledVersion = cancelled.path("data").path("version").asLong();
+        cancelledVersion = transition(owner, cancelledId, "CANCELLED", false, "Tender withdrawn", cancelledVersion);
+
+        mockMvc.perform(post("/api/v1/tenders/" + cancelledId + "/status")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(statusBody("SUBMITTED", false, null, cancelledVersion)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TENDER_STATUS"));
+        mockMvc.perform(post("/api/v1/tenders/" + cancelledId + "/status")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(statusBody("UNDER_REVIEW", false, "try again", cancelledVersion)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_TENDER_STATUS"));
+
+        transition(owner, cancelledId, "UNDER_REVIEW", true, "  Reissued after corrigendum  ", cancelledVersion);
+        mockMvc.perform(get("/api/v1/tenders/" + cancelledId + "/history")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[-1].reopen").value(true))
+                .andExpect(jsonPath("$.data[-1].reason").value("Reissued after corrigendum"));
+    }
+
     private long transition(String token, String tenderId, String status, boolean reopen, String reason, long version)
             throws Exception {
         JsonNode result = read(mockMvc.perform(post("/api/v1/tenders/" + tenderId + "/status")
