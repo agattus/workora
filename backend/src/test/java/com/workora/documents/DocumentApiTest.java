@@ -22,8 +22,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -204,6 +206,112 @@ class DocumentApiTest extends WorkoraIntegrationTest {
     }
 
     @Test
+    void libraryListsOnlyAuthorizedDocumentsWithSearchFiltersAndSort() throws Exception {
+        JsonNode ownerSession = bootstrap("Library Docs", "Asha Rao", "library-docs@example.com", "ChangeMe_123");
+        String owner = token(ownerSession);
+        UUID tenantId = UUID.fromString(ownerSession.path("user").path("tenantId").asText());
+        Membership manager = member(tenantId, "library-pm@example.com", "Pat Manager", RoleCode.PROJECT_MANAGER);
+        Membership employee = member(tenantId, "library-emp@example.com", "Eli Employee", RoleCode.EMPLOYEE);
+        String managerToken = loginToken("library-pm@example.com");
+        String employeeToken = loginToken("library-emp@example.com");
+        String clientId = createClient(owner);
+        String visibleProjectId = createProject(owner, clientId, "P-LIB-A", "Visible job");
+        String hiddenProjectId = createProject(owner, clientId, "P-LIB-B", "Hidden job");
+        String contractId = createContract(owner, visibleProjectId, "C-LIB");
+        String siteId = createSite(owner, visibleProjectId, "Yard", "YA-1");
+        String reportId = createReport(owner, siteId, LocalDate.of(2026, 12, 20));
+        assignProject(owner, visibleProjectId, manager.getId());
+
+        upload(owner, "PROJECT", visibleProjectId, "award.pdf", PDF);
+        upload(owner, "CONTRACT", contractId, "terms.pdf", PDF);
+        upload(owner, "SITE", siteId, "layout.png", PNG);
+        upload(owner, "SITE_REPORT", reportId, "photo.png", PNG);
+        upload(owner, "PROJECT", hiddenProjectId, "secret.pdf", PDF);
+
+        JsonNode library = read(mockMvc.perform(get("/api/v1/documents?size=20&sort=newest")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(5))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'award.pdf')].entityType", contains("PROJECT")))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'award.pdf')].projectName", contains("Visible job")))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'award.pdf')].relatedName", contains("Visible job")))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'terms.pdf')].entityType", contains("CONTRACT")))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'terms.pdf')].relatedName", contains("C-LIB")))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'layout.png')].relatedName", contains("YA-1 · Yard")))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'photo.png')].relatedName", contains("YA-1 · 2026-12-20")))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'secret.pdf')].projectName", contains("Hidden job")))
+                .andExpect(jsonPath("$.data[0].objectKey").doesNotExist())
+                .andReturn());
+        String newestName = library.path("data").get(0).path("originalFilename").asText();
+        mockMvc.perform(get("/api/v1/documents?sort=oldest")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(jsonPath("$.data[4].originalFilename").value(newestName));
+        mockMvc.perform(get("/api/v1/documents?q=award")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].originalFilename").value("award.pdf"));
+        mockMvc.perform(get("/api/v1/documents?entityType=CONTRACT")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].originalFilename").value("terms.pdf"));
+        mockMvc.perform(get("/api/v1/documents?projectId=" + visibleProjectId)
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(jsonPath("$.meta.totalElements").value(4))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'secret.pdf')]").isEmpty());
+        mockMvc.perform(get("/api/v1/documents?uploadedFrom=2026-12-20&uploadedTo=2099-12-31")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(jsonPath("$.meta.totalElements").value(5));
+        mockMvc.perform(get("/api/v1/documents?uploadedFrom=2099-01-01")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(jsonPath("$.data.length()").value(0));
+        mockMvc.perform(get("/api/v1/documents?page=0&size=2")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.meta.totalPages").value(3));
+
+        mockMvc.perform(get("/api/v1/documents").header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(4))
+                .andExpect(jsonPath("$.data[?(@.originalFilename == 'secret.pdf')]").isEmpty());
+        mockMvc.perform(get("/api/v1/documents?projectId=" + hiddenProjectId)
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/documents").header("Authorization", "Bearer " + employeeToken))
+                .andExpect(status().isForbidden());
+
+        String other = otherTenantToken("library-other@example.com");
+        mockMvc.perform(get("/api/v1/documents").header("Authorization", "Bearer " + other))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+        mockMvc.perform(get("/api/v1/documents?projectId=" + visibleProjectId)
+                        .header("Authorization", "Bearer " + other))
+                .andExpect(status().isNotFound());
+
+        UUID quarantined = UUID.fromString(library.path("data").get(0).path("id").asText());
+        jdbcTemplate.update("update documents set scan_status = ? where id = ?",
+                DocumentScanStatus.QUARANTINED.name(), quarantined);
+        mockMvc.perform(get("/api/v1/documents").header("Authorization", "Bearer " + owner))
+                .andExpect(jsonPath("$.meta.totalElements").value(4))
+                .andExpect(jsonPath("$.data[?(@.id == '" + quarantined + "')]").isEmpty());
+
+        mockMvc.perform(get("/api/v1/documents?entityType=PROJECT&entityId=" + visibleProjectId)
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].originalFilename").value("award.pdf"));
+        mockMvc.perform(get("/api/v1/documents?entityType=TENDER")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("ENTITY_TYPE_UNAVAILABLE"));
+        mockMvc.perform(get("/api/v1/documents?sort=size")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/documents?uploadedFrom=2026-12-22&uploadedTo=2026-12-21")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void sweeperFailsIncompleteUploadsWithoutObjects() throws Exception {
         String owner = token(bootstrap("Sweep Docs", "Asha Rao", "sweep-docs@example.com", "ChangeMe_123"));
         String projectId = project(owner);
@@ -247,27 +355,79 @@ class DocumentApiTest extends WorkoraIntegrationTest {
     }
 
     private String createProject(String token, String clientId) throws Exception {
+        return createProject(token, clientId, "P-DOC", "Documented job");
+    }
+
+    private String createProject(String token, String clientId, String number, String name) throws Exception {
         JsonNode created = read(mockMvc.perform(post("/api/v1/projects")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"projectNumber":"P-DOC","name":"Documented job","clientId":"%s","status":"ACTIVE"}
-                                """.formatted(clientId)))
+                                {"projectNumber":"%s","name":"%s","clientId":"%s","status":"ACTIVE"}
+                                """.formatted(number, name, clientId)))
                 .andExpect(status().isOk())
                 .andReturn());
         return created.path("data").path("id").asText();
     }
 
     private String createContract(String token, String projectId) throws Exception {
+        return createContract(token, projectId, "C-DOC");
+    }
+
+    private String createContract(String token, String projectId, String number) throws Exception {
         JsonNode created = read(mockMvc.perform(post("/api/v1/contracts")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"projectId":"%s","contractNumber":"C-DOC","contractType":"Item rate","currency":"INR","originalValue":"10.00","status":"DRAFT"}
-                                """.formatted(projectId)))
+                                {"projectId":"%s","contractNumber":"%s","contractType":"Item rate","currency":"INR","originalValue":"10.00","status":"DRAFT"}
+                                """.formatted(projectId, number)))
                 .andExpect(status().isOk())
                 .andReturn());
         return created.path("data").path("id").asText();
+    }
+
+    private String createSite(String token, String projectId, String name, String code) throws Exception {
+        JsonNode created = read(mockMvc.perform(post("/api/v1/projects/" + projectId + "/sites")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"%s","siteCode":"%s","description":"Yard","city":"Pune","country":"India","status":"ACTIVE","startDate":"2026-01-01","expectedCompletionDate":"2026-12-31"}
+                                """.formatted(name, code)))
+                .andExpect(status().isOk())
+                .andReturn());
+        return created.path("data").path("id").asText();
+    }
+
+    private String createReport(String token, String siteId, LocalDate reportDate) throws Exception {
+        JsonNode created = read(mockMvc.perform(post("/api/v1/sites/" + siteId + "/daily-reports")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reportDate":"%s","weather":"Clear","workDone":"Pour","plannedNextDay":"Cure","issues":"None","safetyNotes":"PPE on","labourCount":1,"staffCount":2,"visitorCount":0}
+                                """.formatted(reportDate)))
+                .andExpect(status().isOk())
+                .andReturn());
+        return created.path("data").path("id").asText();
+    }
+
+    private void assignProject(String token, String projectId, UUID membershipId) throws Exception {
+        mockMvc.perform(post("/api/v1/projects/" + projectId + "/members")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"membershipId":"%s","assignment":"MANAGER","primary":false}
+                                """.formatted(membershipId)))
+                .andExpect(status().isOk());
+    }
+
+    private void upload(String token, String entityType, String entityId, String filename, byte[] body) throws Exception {
+        String contentType = filename.endsWith(".png") ? "image/png" : "application/pdf";
+        mockMvc.perform(multipart("/api/v1/documents")
+                        .file(file(filename, contentType, body))
+                        .param("entityType", entityType)
+                        .param("entityId", entityId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
     }
 
     private Membership member(UUID tenantId, String email, String name, RoleCode role) {

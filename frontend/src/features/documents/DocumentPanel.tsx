@@ -52,6 +52,7 @@ export function DocumentPanel({
       toast.push('Document deleted')
       setPendingDelete(null)
       queryClient.invalidateQueries({ queryKey: ['documents', entityType, entityId] })
+      queryClient.invalidateQueries({ queryKey: ['document-library'] })
     },
     onError: (reason: Error) => toast.push(reason.message, 'error'),
   })
@@ -80,6 +81,7 @@ export function DocumentPanel({
         )
         setQueue((current) => current.map((item) => item.id === id ? { ...item, progress: 100, done: true } : item))
         queryClient.invalidateQueries({ queryKey: ['documents', entityType, entityId] })
+        queryClient.invalidateQueries({ queryKey: ['document-library'] })
       } catch (error) {
         const message = error instanceof ApiClientError ? error.message : 'Upload failed'
         setQueue((current) => current.map((item) => item.id === id ? { ...item, error: message, done: true } : item))

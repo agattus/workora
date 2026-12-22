@@ -9,12 +9,16 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface DailySiteReportRepository extends JpaRepository<DailySiteReport, UUID> {
 
     Optional<DailySiteReport> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    List<DailySiteReport> findByTenantIdAndIdIn(UUID tenantId, Collection<UUID> ids);
 
     boolean existsBySiteIdAndReportDate(UUID siteId, LocalDate reportDate);
 

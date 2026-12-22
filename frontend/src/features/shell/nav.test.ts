@@ -29,7 +29,6 @@ describe('navigation', () => {
       'Procurement',
       'Finance',
       'Billing',
-      'Documents',
       'Reports',
       'Workora AI',
     ])
@@ -43,6 +42,8 @@ describe('navigation', () => {
     expect(primaryNav.find((item) => item.label === 'Daily reports')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Workforce')?.permission).toBe('workforce:read')
     expect(primaryNav.find((item) => item.label === 'Workforce')?.comingSoon).toBeUndefined()
+    expect(primaryNav.find((item) => item.label === 'Documents')?.permission).toBe('documents:read')
+    expect(primaryNav.find((item) => item.label === 'Documents')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Reports')?.comingSoon).toBe(true)
   })
 })

@@ -34,8 +34,29 @@ public final class DocumentDtos {
             Instant uploadedAt,
             DocumentStatus status,
             DocumentScanStatus scanStatus,
-            int versionNumber
+            int versionNumber,
+            UUID projectId,
+            String projectName,
+            String projectNumber,
+            String relatedName
     ) {
+        public DocumentResponse(
+                UUID id,
+                String originalFilename,
+                String contentType,
+                long sizeBytes,
+                DocumentCategory category,
+                DocumentEntityType entityType,
+                UUID entityId,
+                String uploadedByName,
+                Instant uploadedAt,
+                DocumentStatus status,
+                DocumentScanStatus scanStatus,
+                int versionNumber
+        ) {
+            this(id, originalFilename, contentType, sizeBytes, category, entityType, entityId, uploadedByName,
+                    uploadedAt, status, scanStatus, versionNumber, null, null, null, null);
+        }
     }
 
     public record DocumentDownload(

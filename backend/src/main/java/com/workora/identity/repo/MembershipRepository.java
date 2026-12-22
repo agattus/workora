@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,4 +50,11 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
             where m.id = :id
             """)
     Optional<Membership> findWithUserAndRole(@Param("id") UUID id);
+
+    @Query("""
+            select m from Membership m
+            join fetch m.user
+            where m.id in :ids
+            """)
+    List<Membership> findWithUserByIdIn(@Param("ids") Collection<UUID> ids);
 }
