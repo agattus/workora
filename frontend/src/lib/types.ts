@@ -307,6 +307,27 @@ export interface DailySiteReportRecord {
   version: number
 }
 
+export type WorkerStatus = 'ACTIVE' | 'INACTIVE'
+export type EmploymentType = 'EMPLOYEE' | 'CONTRACTOR' | 'TEMPORARY'
+
+export interface WorkerRecord {
+  id: string
+  workerCode: string
+  fullName: string
+  phone: string | null
+  email: string | null
+  designation: string | null
+  employmentType: EmploymentType
+  status: WorkerStatus
+  joiningDate: string | null
+  membershipId: string | null
+  membershipName: string | null
+  membershipEmail: string | null
+  notes: string | null
+  updatedAt: string
+  version: number
+}
+
 export interface SiteAssignmentRecord {
   id: string
   siteId: string

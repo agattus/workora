@@ -97,6 +97,16 @@ public class GlobalExceptionHandler {
                     .body(ApiResponse.fail(ApiError.of("DUPLICATE_REPORT_DATE",
                             "A report already exists for this site on that date")));
         }
+        if (message.contains("uq_workers_tenant_code_ci")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.fail(ApiError.of("DUPLICATE_WORKER_CODE",
+                            "A worker with this code already exists")));
+        }
+        if (message.contains("uq_workers_tenant_membership")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.fail(ApiError.of("MEMBERSHIP_LINKED",
+                            "That login is already linked to another worker")));
+        }
         log.error("Data integrity violation", ex);
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiResponse.fail(ApiError.of("CONFLICT", "The change conflicted with existing data")));

@@ -74,6 +74,28 @@ const optionalCount = z.string().optional().refine((value) => {
   return /^\d{1,5}$/.test(value.trim())
 }, 'Enter a whole number of 0 or more')
 
+export const workerSchema = z.object({
+  workerCode: z.string().trim().min(1, 'Worker code is required').max(64),
+  fullName: z.string().trim().min(1, 'Worker name is required').max(200),
+  phone: z.string().max(50).optional().refine(
+    (value) => !value?.trim() || /^[+0-9().\s-]{6,50}$/.test(value.trim()),
+    'Enter a valid phone number',
+  ),
+  email: z.string().max(320).optional().refine(
+    (value) => !value?.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()),
+    'Enter a valid email address',
+  ),
+  designation: z.string().max(120).optional(),
+  employmentType: z.enum(['EMPLOYEE', 'CONTRACTOR', 'TEMPORARY']),
+  status: z.enum(['ACTIVE', 'INACTIVE']),
+  joiningDate: z.string().optional().refine(
+    (value) => !value?.trim() || /^\d{4}-\d{2}-\d{2}$/.test(value),
+    'Joining date is invalid',
+  ),
+  membershipId: z.string().optional(),
+  notes: z.string().max(2000).optional(),
+})
+
 export const dailyReportSchema = z.object({
   reportDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Report date is required'),
   weather: z.string().max(80).optional(),
