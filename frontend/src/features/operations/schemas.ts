@@ -68,3 +68,20 @@ export const siteSchema = z
     message: 'Latitude and longitude must both be set or both empty',
     path: ['longitude'],
   })
+
+const optionalCount = z.string().optional().refine((value) => {
+  if (!value?.trim()) return true
+  return /^\d{1,5}$/.test(value.trim())
+}, 'Enter a whole number of 0 or more')
+
+export const dailyReportSchema = z.object({
+  reportDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Report date is required'),
+  weather: z.string().max(80).optional(),
+  workDone: z.string().max(8000).optional(),
+  plannedNextDay: z.string().max(4000).optional(),
+  issues: z.string().max(4000).optional(),
+  safetyNotes: z.string().max(4000).optional(),
+  labourCount: optionalCount,
+  staffCount: optionalCount,
+  visitorCount: optionalCount,
+})

@@ -89,7 +89,7 @@ public class DocumentService {
         TenantContext.Snapshot snapshot = TenantContext.require();
         DocumentEntityType entityType = parseEntityType(entityTypeValue);
         DocumentCategory category = parseCategory(categoryValue);
-        parentAccess.requireAccessible(entityType, entityId);
+        parentAccess.requireWritable(entityType, entityId);
         byte[] body = readLimited(file);
         DocumentFileValidator.DetectedFile detected = validator.validate(
                 file.getOriginalFilename(), file.getContentType(), body);
@@ -165,6 +165,7 @@ public class DocumentService {
     @Transactional
     public void delete(UUID id) {
         Document document = requireVisible(id);
+        parentAccess.requireWritable(document.getEntityType(), document.getEntityId());
         Instant now = clock.instant();
         document.softDelete(TenantContext.require().membershipId(), now);
         documentRepository.save(document);

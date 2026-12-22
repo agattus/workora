@@ -92,6 +92,11 @@ public class GlobalExceptionHandler {
                     .body(ApiResponse.fail(ApiError.of("DUPLICATE_SITE_CODE",
                             "A site with this code already exists on the project")));
         }
+        if (message.contains("uq_daily_site_reports_site_date")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.fail(ApiError.of("DUPLICATE_REPORT_DATE",
+                            "A report already exists for this site on that date")));
+        }
         log.error("Data integrity violation", ex);
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiResponse.fail(ApiError.of("CONFLICT", "The change conflicted with existing data")));

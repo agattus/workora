@@ -41,7 +41,7 @@ public class DocumentController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAuthority('documents:write')")
+    @PreAuthorize("hasAuthority('documents:write') or hasAuthority('reports:submit')")
     public ApiResponse<DocumentDtos.DocumentResponse> upload(
             @RequestPart("file") MultipartFile file,
             @RequestParam String entityType,
@@ -86,7 +86,7 @@ public class DocumentController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('documents:write')")
+    @PreAuthorize("hasAuthority('documents:write') or hasAuthority('reports:submit')")
     public ApiResponse<Void> delete(@PathVariable UUID id) {
         documentService.delete(id);
         return ApiResponse.ok(null);

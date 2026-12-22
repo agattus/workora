@@ -17,10 +17,20 @@ interface UploadItem {
   done: boolean
 }
 
-export function DocumentPanel({ entityType, entityId }: { entityType: 'PROJECT' | 'CONTRACT' | 'SITE'; entityId: string }) {
+export function DocumentPanel({
+  entityType,
+  entityId,
+  canMutate,
+  heading = 'Documents',
+}: {
+  entityType: 'PROJECT' | 'CONTRACT' | 'SITE' | 'SITE_REPORT'
+  entityId: string
+  canMutate?: boolean
+  heading?: string
+}) {
   const { hasPermission } = useAuth()
   const canRead = hasPermission('documents:read')
-  const canWrite = hasPermission('documents:write')
+  const canWrite = canMutate ?? hasPermission('documents:write')
   const toast = useToast()
   const queryClient = useQueryClient()
   const [dragOver, setDragOver] = useState(false)
@@ -94,7 +104,7 @@ export function DocumentPanel({ entityType, entityId }: { entityType: 'PROJECT' 
   return (
     <div className="space-y-3">
       <div>
-        <h2 className="font-medium">Documents</h2>
+        <h2 className="font-medium">{heading}</h2>
         <p className="text-sm text-slate-600">Files stay on this record. They are not scanned for malware yet.</p>
       </div>
       {documents.isLoading && <Notice>Loading documents…</Notice>}

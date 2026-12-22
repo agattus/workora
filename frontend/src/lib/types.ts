@@ -269,6 +269,44 @@ export interface SiteRecord {
   version: number
 }
 
+export type DailySiteReportStatus = 'DRAFT' | 'SUBMITTED' | 'REVIEWED' | 'RETURNED'
+
+export interface DailySiteReportRecord {
+  id: string
+  siteId: string
+  siteCode: string
+  siteName: string
+  projectId: string
+  projectNumber: string
+  projectName: string
+  reportDate: string
+  status: DailySiteReportStatus
+  weather: string | null
+  workDone: string | null
+  plannedNextDay: string | null
+  issues: string | null
+  safetyNotes: string | null
+  labourCount: number | null
+  staffCount: number | null
+  visitorCount: number | null
+  submittedAt: string | null
+  submittedByMembershipId: string | null
+  submittedByName: string | null
+  reviewedAt: string | null
+  reviewedByMembershipId: string | null
+  reviewedByName: string | null
+  reviewNote: string | null
+  lastReturnedAt: string | null
+  lastReturnedByMembershipId: string | null
+  lastReturnedByName: string | null
+  lastReturnNote: string | null
+  returnHistory: Record<string, unknown>[]
+  createdByMembershipId: string
+  createdByName: string
+  updatedAt: string
+  version: number
+}
+
 export interface SiteAssignmentRecord {
   id: string
   siteId: string

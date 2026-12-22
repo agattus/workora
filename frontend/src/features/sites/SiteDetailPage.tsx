@@ -7,6 +7,7 @@ import { ApiClientError, apiFetch, apiFetchPage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import type { Member, SiteRecord } from '../../lib/types'
 import { DocumentPanel } from '../documents/DocumentPanel'
+import { SiteDailyReportsCard } from '../reports/SiteDailyReportsCard'
 import { ErrorText, Notice } from '../operations/fields'
 import { siteSchema } from '../operations/schemas'
 import { SiteAssignmentPanel } from './SiteAssignmentPanel'
@@ -118,8 +119,7 @@ export function SiteDetailPage() {
         </Card>
       )}
       <Card className="p-4">
-        <h2 className="font-medium">Daily site reports</h2>
-        <p className="mt-2 text-sm text-slate-600">Daily site reports come next.</p>
+        <SiteDailyReportsCard site={record} />
       </Card>
       {error && <ErrorText>{error}</ErrorText>}
     </div>
