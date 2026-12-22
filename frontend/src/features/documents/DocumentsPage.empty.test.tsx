@@ -37,7 +37,7 @@ describe('DocumentsPage empty state', () => {
         </ToastProvider>
       </QueryClientProvider>,
     )
-    expect(await screen.findByText(/No documents yet. Upload files from a project, contract, site, or daily report./)).toBeInTheDocument()
+    expect(await screen.findByText(/No documents yet. Upload files from a project, contract, site, daily report, or tender./)).toBeInTheDocument()
     expect(screen.getByText('0 documents')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument()

@@ -20,8 +20,19 @@ public final class MoneyStrings {
         return new BigDecimal(value).setScale(SCALE, ROUNDING);
     }
 
+    public static BigDecimal parseOptional(String value, String field) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return parse(value.trim(), field);
+    }
+
     public static String format(BigDecimal value) {
         return value.setScale(SCALE, ROUNDING).toPlainString();
+    }
+
+    public static String formatOptional(BigDecimal value) {
+        return value == null ? null : format(value);
     }
 
     public static String currency(String value) {

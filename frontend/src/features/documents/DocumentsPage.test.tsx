@@ -64,7 +64,7 @@ describe('DocumentsPage', () => {
 
     expect(await screen.findAllByText('award.pdf')).not.toHaveLength(0)
     expect(screen.getByRole('heading', { name: 'Documents' })).toBeInTheDocument()
-    expect(screen.getByText(/Manage your company's project, contract, and site documents/)).toBeInTheDocument()
+    expect(screen.getByText(/Manage your company's project, contract, site, and tender documents/)).toBeInTheDocument()
     expect(screen.getByText('21 documents')).toBeInTheDocument()
     expect(screen.getAllByText('Not scanned').length).toBeGreaterThan(0)
     expect(screen.queryByText(/^Clean$/)).not.toBeInTheDocument()

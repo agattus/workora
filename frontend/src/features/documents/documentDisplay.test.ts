@@ -13,6 +13,8 @@ describe('document display', () => {
     expect(entityHref('CONTRACT', 'c1')).toBe('/app/contracts/c1')
     expect(entityHref('SITE', 's1')).toBe('/app/sites/s1')
     expect(entityHref('SITE_REPORT', 'r1')).toBe('/app/daily-reports/r1')
+    expect(entityTypeLabel('TENDER')).toBe('Tender')
+    expect(entityHref('TENDER', 't1')).toBe('/app/tenders/t1')
     expect(fileTypeLabel('award.pdf', 'application/pdf')).toBe('PDF')
   })
 

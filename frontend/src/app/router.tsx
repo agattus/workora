@@ -23,6 +23,8 @@ import { AppShell } from '../features/shell/AppShell'
 import { laterPhaseCopy } from '../features/shell/nav'
 import { UnavailablePage } from '../features/shell/UnavailablePage'
 import { UsersSettingsPage } from '../features/users/UsersSettingsPage'
+import { TenderDetailPage } from '../features/tenders/TenderDetailPage'
+import { TendersPage } from '../features/tenders/TendersPage'
 import { WorkerDetailPage } from '../features/workforce/WorkerDetailPage'
 import { WorkforcePage } from '../features/workforce/WorkforcePage'
 import { RequireAuth } from './RequireAuth'
@@ -47,6 +49,8 @@ export const router = createBrowserRouter([
           { path: 'projects/:projectId', element: <ProjectDetailPage /> },
           { path: 'contracts', element: <ContractsPage /> },
           { path: 'contracts/:contractId', element: <ContractDetailPage /> },
+          { path: 'tenders', element: <TendersPage /> },
+          { path: 'tenders/:tenderId', element: <TenderDetailPage /> },
           { path: 'sites', element: <SitesPage /> },
           { path: 'sites/:siteId', element: <SiteDetailPage /> },
           { path: 'daily-reports', element: <DailyReportsPage /> },

@@ -387,6 +387,107 @@ export interface WorkerRecord {
   version: number
 }
 
+export type TenderStatus =
+  | 'DRAFT'
+  | 'UNDER_REVIEW'
+  | 'READY_TO_SUBMIT'
+  | 'SUBMITTED'
+  | 'AWARDED'
+  | 'NOT_AWARDED'
+  | 'CANCELLED'
+
+export type TenderType = 'OPEN' | 'LIMITED' | 'SINGLE' | 'EOI' | 'RFP' | 'RFQ' | 'OTHER'
+
+export type TenderRequirementCategory =
+  | 'TECHNICAL'
+  | 'SIMILAR_WORK'
+  | 'FINANCIAL_TURNOVER'
+  | 'EMD'
+  | 'CERTIFICATES'
+  | 'STATUTORY'
+  | 'DECLARATIONS'
+  | 'OTHER'
+
+export type TenderRequirementStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'SATISFIED' | 'NOT_APPLICABLE'
+
+export interface TenderListItem {
+  id: string
+  tenderReference: string | null
+  title: string
+  issuingOrganization: string | null
+  location: string | null
+  industry: string | null
+  tenderType: TenderType
+  currency: string
+  estimatedValue: string | null
+  submissionDeadline: string | null
+  status: TenderStatus
+  updatedAt: string
+  version: number
+}
+
+export interface TenderRecord {
+  id: string
+  tenderReference: string | null
+  title: string
+  description: string | null
+  issuingOrganization: string | null
+  department: string | null
+  location: string | null
+  industry: string | null
+  tenderType: TenderType
+  currency: string
+  estimatedValue: string | null
+  emdAmount: string | null
+  tenderFee: string | null
+  publicationDate: string | null
+  documentDownloadDeadline: string | null
+  clarificationDeadline: string | null
+  submissionDeadline: string | null
+  openingDate: string | null
+  expectedCompletionPeriod: string | null
+  status: TenderStatus
+  internalNotes: string | null
+  industryDetails: Record<string, unknown>
+  allowedTransitions: TenderStatus[]
+  reopenAllowed: boolean
+  editable: boolean
+  checklistEditable: boolean
+  createdByMembershipId: string
+  createdByName: string
+  updatedByMembershipId: string
+  updatedByName: string
+  createdAt: string
+  updatedAt: string
+  version: number
+}
+
+export interface TenderStatusHistoryItem {
+  id: string
+  fromStatus: TenderStatus | null
+  toStatus: TenderStatus
+  reopen: boolean
+  reason: string | null
+  actorMembershipId: string
+  actorName: string
+  createdAt: string
+}
+
+export interface TenderRequirementRecord {
+  id: string
+  tenderId: string
+  title: string
+  description: string | null
+  category: TenderRequirementCategory
+  mandatory: boolean
+  status: TenderRequirementStatus
+  notes: string | null
+  supportingDocumentId: string | null
+  supportingDocumentName: string | null
+  updatedAt: string
+  version: number
+}
+
 export interface SiteAssignmentRecord {
   id: string
   siteId: string

@@ -156,6 +156,12 @@ class DocumentApiTest extends WorkoraIntegrationTest {
                         .param("entityType", "TENDER")
                         .param("entityId", UUID.randomUUID().toString())
                         .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(multipart("/api/v1/documents")
+                        .file(file("tender.pdf", "application/pdf", PDF))
+                        .param("entityType", "INSPECTION")
+                        .param("entityId", UUID.randomUUID().toString())
+                        .header("Authorization", "Bearer " + owner))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("ENTITY_TYPE_UNAVAILABLE"));
     }
@@ -300,6 +306,10 @@ class DocumentApiTest extends WorkoraIntegrationTest {
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].originalFilename").value("award.pdf"));
         mockMvc.perform(get("/api/v1/documents?entityType=TENDER")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+        mockMvc.perform(get("/api/v1/documents?entityType=INSPECTION")
                         .header("Authorization", "Bearer " + owner))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("ENTITY_TYPE_UNAVAILABLE"));

@@ -117,6 +117,11 @@ public class GlobalExceptionHandler {
                     .body(ApiResponse.fail(ApiError.of("DUPLICATE_WORKER_ATTENDANCE",
                             "A worker can appear only once on an attendance sheet")));
         }
+        if (message.contains("uq_tenders_tenant_reference_ci")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.fail(ApiError.of("DUPLICATE_TENDER_REFERENCE",
+                            "A tender with this reference already exists")));
+        }
         log.error("Data integrity violation", ex);
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiResponse.fail(ApiError.of("CONFLICT", "The change conflicted with existing data")));

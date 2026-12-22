@@ -67,6 +67,7 @@ describe('DocumentPanel', () => {
     )
 
     expect(await screen.findByText('award.pdf')).toBeInTheDocument()
+    expect(screen.getByText(/application\/pdf/)).toBeInTheDocument()
     expect(screen.getByText(/Not scanned/)).toBeInTheDocument()
     expect(screen.queryByText(/^Clean$/)).not.toBeInTheDocument()
 

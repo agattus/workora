@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clientSchema, contractSchema, dailyReportSchema, projectSchema, siteSchema, workerSchema } from './schemas'
+import { clientSchema, contractSchema, dailyReportSchema, projectSchema, siteSchema, tenderSchema, workerSchema } from './schemas'
 
 describe('operations forms', () => {
   it('requires a client name and a decimal contract value', () => {
@@ -85,6 +85,55 @@ describe('operations forms', () => {
       labourCount: '12',
       staffCount: '2',
       visitorCount: '0',
+    }).success).toBe(true)
+  })
+
+  it('requires a tender title and decimal-safe amounts', () => {
+    expect(tenderSchema.safeParse({
+      title: '  ',
+      tenderType: 'OPEN',
+    }).success).toBe(false)
+    expect(tenderSchema.safeParse({
+      title: 'Depot package',
+      tenderType: 'OPEN',
+      estimatedValue: '10.255',
+    }).success).toBe(false)
+    expect(tenderSchema.safeParse({
+      title: 'Depot package',
+      tenderType: 'OPEN',
+      estimatedValue: '250000.50',
+      publicationDate: '2026-02-01',
+      submissionDeadline: '2026-01-01',
+    }).success).toBe(false)
+    expect(tenderSchema.safeParse({
+      title: 'Depot package',
+      tenderType: 'RFP',
+      estimatedValue: '250000.50',
+      publicationDate: '2026-01-01',
+      submissionDeadline: '2026-02-01',
+    }).success).toBe(true)
+    expect(tenderSchema.safeParse({
+      title: 'Depot package',
+      tenderType: 'OPEN',
+      publicationDate: '2026-02-01',
+      clarificationDeadline: '2026-01-15',
+      submissionDeadline: '2026-03-01',
+    }).success).toBe(false)
+    expect(tenderSchema.safeParse({
+      title: 'Depot package',
+      tenderType: 'OPEN',
+      publicationDate: '2026-01-01',
+      submissionDeadline: '2026-02-01',
+      openingDate: '2026-01-20',
+    }).success).toBe(false)
+    expect(tenderSchema.safeParse({
+      title: 'Depot package',
+      tenderType: 'OPEN',
+      publicationDate: '2026-01-01',
+      documentDownloadDeadline: '2026-01-10',
+      clarificationDeadline: '2026-01-15',
+      submissionDeadline: '2026-02-01',
+      openingDate: '2026-02-02',
     }).success).toBe(true)
   })
 })

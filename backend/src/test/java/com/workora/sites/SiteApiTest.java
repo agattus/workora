@@ -290,7 +290,7 @@ class SiteApiTest extends WorkoraIntegrationTest {
                 .andExpect(content().bytes(PDF));
         mockMvc.perform(multipart("/api/v1/documents")
                         .file(new MockMultipartFile("file", "report.pdf", "application/pdf", PDF))
-                        .param("entityType", "TENDER")
+                        .param("entityType", "INSPECTION")
                         .param("entityId", siteId)
                         .header("Authorization", "Bearer " + owner))
                 .andExpect(status().isBadRequest())

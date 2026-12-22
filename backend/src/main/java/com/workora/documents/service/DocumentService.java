@@ -26,6 +26,10 @@ import com.workora.sites.domain.Site;
 import com.workora.sites.repo.SiteRepository;
 import com.workora.storage.ObjectStorage;
 import com.workora.tenant.TenantContext;
+import com.workora.tenders.domain.Tender;
+import com.workora.tenders.repo.TenderRepository;
+import com.workora.tenders.repo.TenderRequirementRepository;
+import com.workora.tenders.service.TenderRowLockGate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -71,6 +75,9 @@ public class DocumentService {
     private final ContractRepository contractRepository;
     private final SiteRepository siteRepository;
     private final DailySiteReportRepository reportRepository;
+    private final TenderRepository tenderRepository;
+    private final TenderRequirementRepository tenderRequirementRepository;
+    private final TenderRowLockGate tenderRowLockGate;
     private final AuditService auditService;
     private final WorkoraProperties properties;
     private final Clock clock;
@@ -88,6 +95,9 @@ public class DocumentService {
             ContractRepository contractRepository,
             SiteRepository siteRepository,
             DailySiteReportRepository reportRepository,
+            TenderRepository tenderRepository,
+            TenderRequirementRepository tenderRequirementRepository,
+            TenderRowLockGate tenderRowLockGate,
             AuditService auditService,
             WorkoraProperties properties,
             Clock clock,
@@ -104,6 +114,9 @@ public class DocumentService {
         this.contractRepository = contractRepository;
         this.siteRepository = siteRepository;
         this.reportRepository = reportRepository;
+        this.tenderRepository = tenderRepository;
+        this.tenderRequirementRepository = tenderRequirementRepository;
+        this.tenderRowLockGate = tenderRowLockGate;
         this.auditService = auditService;
         this.properties = properties;
         this.clock = clock;
@@ -130,6 +143,15 @@ public class DocumentService {
         try (AutoCloseable ignored = uploadLimiter.acquire(snapshot.membershipId())) {
             String objectKey = objectStorage.allocateKey(snapshot.tenantId(), "documents", detected.displayName());
             Document row = requiresNew.execute(status -> {
+                if (entityType == DocumentEntityType.TENDER) {
+                    Tender tender = tenderRepository.lockByIdAndTenantId(entityId, snapshot.tenantId())
+                            .orElseThrow(() -> ApiException.notFound("Tender not found"));
+                    tenderRowLockGate.afterAcquired(tender.getId());
+                    if (!tender.getStatus().allowsChecklistAndDocuments()) {
+                        throw ApiException.conflict("TENDER_NOT_EDITABLE",
+                                "Documents cannot be changed after this tender is awarded, not awarded, or cancelled");
+                    }
+                }
                 Instant now = clock.instant();
                 Document document = new Document(
                         UUID.randomUUID(), snapshot.tenantId(), entityType, entityId, detected.displayName(),
@@ -194,6 +216,7 @@ public class DocumentService {
         TenantContext.Snapshot snapshot = TenantContext.require();
         Page<Document> result = documentRepository.searchLibrary(
                 snapshot.tenantId(), snapshot.membershipId(), projectAccess.seesAllProjects(),
+                snapshot.hasPermission("tenders:read"),
                 types, projectId, q, from, toExclusive, pageable);
         Map<UUID, DocumentDtos.DocumentResponse> enriched = enrichLibrary(result.getContent());
         return result.map(document -> enriched.getOrDefault(document.getId(), toResponse(document)));
@@ -225,6 +248,21 @@ public class DocumentService {
     public void delete(UUID id) {
         Document document = requireVisible(id);
         parentAccess.requireWritable(document.getEntityType(), document.getEntityId());
+        if (document.getEntityType() == DocumentEntityType.TENDER) {
+            Tender tender = tenderRepository.lockByIdAndTenantId(
+                    document.getEntityId(), TenantContext.requireTenantId())
+                    .orElseThrow(() -> ApiException.notFound("Tender not found"));
+            tenderRowLockGate.afterAcquired(tender.getId());
+            if (!tender.getStatus().allowsChecklistAndDocuments()) {
+                throw ApiException.conflict("TENDER_NOT_EDITABLE",
+                        "Documents cannot be changed after this tender is awarded, not awarded, or cancelled");
+            }
+            if (tenderRequirementRepository.existsByTenantIdAndSupportingDocumentId(
+                    document.getTenantId(), document.getId())) {
+                throw ApiException.conflict("TENDER_DOCUMENT_LINKED",
+                        "This document is linked to a tender eligibility item. Unlink it before deleting.");
+            }
+        }
         Instant now = clock.instant();
         document.softDelete(TenantContext.require().membershipId(), now);
         documentRepository.save(document);
@@ -310,6 +348,7 @@ public class DocumentService {
         Set<UUID> contractIds = new HashSet<>();
         Set<UUID> siteIds = new HashSet<>();
         Set<UUID> reportIds = new HashSet<>();
+        Set<UUID> tenderIds = new HashSet<>();
         Set<UUID> uploaderIds = new HashSet<>();
         for (Document document : documents) {
             uploaderIds.add(document.getUploadedByMembershipId());
@@ -318,12 +357,14 @@ public class DocumentService {
                 case CONTRACT -> contractIds.add(document.getEntityId());
                 case SITE -> siteIds.add(document.getEntityId());
                 case SITE_REPORT -> reportIds.add(document.getEntityId());
+                case TENDER -> tenderIds.add(document.getEntityId());
                 default -> {
                 }
             }
         }
         Map<UUID, Contract> contracts = byId(load(contractIds, ids -> contractRepository.findByTenantIdAndIdIn(tenantId, ids)), Contract::getId);
         Map<UUID, DailySiteReport> reports = byId(load(reportIds, ids -> reportRepository.findByTenantIdAndIdIn(tenantId, ids)), DailySiteReport::getId);
+        Map<UUID, Tender> tenders = byId(load(tenderIds, ids -> tenderRepository.findByTenantIdAndIdIn(tenantId, ids)), Tender::getId);
         for (Contract contract : contracts.values()) {
             projectIds.add(contract.getProjectId());
         }
@@ -375,6 +416,14 @@ public class DocumentService {
                                 : site.getSiteCode() + " · " + report.getReportDate();
                     }
                 }
+                case TENDER -> {
+                    Tender tender = tenders.get(document.getEntityId());
+                    if (tender != null) {
+                        relatedName = tender.getTenderReference() == null
+                                ? tender.getTitle()
+                                : tender.getTenderReference() + " · " + tender.getTitle();
+                    }
+                }
                 default -> {
                 }
             }
@@ -391,11 +440,17 @@ public class DocumentService {
     }
 
     private Set<DocumentEntityType> libraryTypes(String entityTypeValue) {
+        boolean canReadTenders = TenantContext.require().hasPermission("tenders:read");
         if (entityTypeValue == null || entityTypeValue.isBlank()) {
-            return EnumSet.copyOf(DocumentParentAccess.IMPLEMENTED);
+            EnumSet<DocumentEntityType> types = EnumSet.copyOf(DocumentParentAccess.IMPLEMENTED);
+            if (!canReadTenders) {
+                types.remove(DocumentEntityType.TENDER);
+            }
+            return types;
         }
         DocumentEntityType entityType = parseEntityType(entityTypeValue);
-        if (!DocumentParentAccess.IMPLEMENTED.contains(entityType)) {
+        if (!DocumentParentAccess.IMPLEMENTED.contains(entityType)
+                || (entityType == DocumentEntityType.TENDER && !canReadTenders)) {
             throw ApiException.badRequest("ENTITY_TYPE_UNAVAILABLE", "Documents cannot be attached to that record yet");
         }
         return EnumSet.of(entityType);

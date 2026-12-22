@@ -22,6 +22,8 @@ export function DocumentsPage() {
   const { hasPermission } = useAuth()
   const toast = useToast()
   const canReadProjects = hasPermission('projects:read')
+  const canReadTenders = hasPermission('tenders:read')
+  const visibleEntityTypes = libraryEntityTypes.filter((item) => item !== 'TENDER' || canReadTenders)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [entityType, setEntityType] = useState('')
@@ -37,13 +39,14 @@ export function DocumentsPage() {
   }, [search])
 
   const filtersActive = Boolean(search || entityType || projectId || uploadedFrom || uploadedTo || sort !== 'newest')
+  const effectiveProjectId = entityType === 'TENDER' ? '' : projectId
   const documents = useQuery({
-    queryKey: ['document-library', debouncedSearch, entityType, projectId, uploadedFrom, uploadedTo, sort, page],
+    queryKey: ['document-library', debouncedSearch, entityType, effectiveProjectId, uploadedFrom, uploadedTo, sort, page],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), size: '20', sort })
       if (debouncedSearch) params.set('q', debouncedSearch)
       if (entityType) params.set('entityType', entityType)
-      if (projectId) params.set('projectId', projectId)
+      if (effectiveProjectId) params.set('projectId', effectiveProjectId)
       if (uploadedFrom) params.set('uploadedFrom', uploadedFrom)
       if (uploadedTo) params.set('uploadedTo', uploadedTo)
       return apiFetchPage<DocumentRecord[]>(`/documents?${params}`)
@@ -89,7 +92,7 @@ export function DocumentsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-brand-text">Documents</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Manage your company&apos;s project, contract, and site documents.
+          Manage your company&apos;s project, contract, site, and tender documents.
         </p>
         {!documents.isError && !documents.isLoading && (
           <p className="mt-1 text-sm text-slate-600">{total} {total === 1 ? 'document' : 'documents'}</p>
@@ -110,9 +113,9 @@ export function DocumentsPage() {
           aria-label="Filter document category"
         >
           <option value="">All categories</option>
-          {libraryEntityTypes.map((item) => <option key={item} value={item}>{entityTypeLabel(item)}</option>)}
+          {visibleEntityTypes.map((item) => <option key={item} value={item}>{entityTypeLabel(item)}</option>)}
         </select>
-        {canReadProjects && (
+        {canReadProjects && entityType !== 'TENDER' && (
           <select
             className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             value={projectId}
@@ -148,7 +151,7 @@ export function DocumentsPage() {
         <Notice>
           {filtersActive
             ? 'No documents match this search.'
-            : 'No documents yet. Upload files from a project, contract, site, or daily report.'}
+            : 'No documents yet. Upload files from a project, contract, site, daily report, or tender.'}
         </Notice>
       )}
       {rows.length > 0 && (
