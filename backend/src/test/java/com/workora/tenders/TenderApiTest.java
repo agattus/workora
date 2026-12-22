@@ -13,16 +13,20 @@ import com.workora.tenant.TenantRepository;
 import com.workora.tenant.TenantStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -131,7 +135,7 @@ class TenderApiTest extends WorkoraIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(statusBody("UNDER_REVIEW", false, "try again", version)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("TENDER_CLOSED"));
+                .andExpect(jsonPath("$.error.code").value("INVALID_TENDER_STATUS"));
 
         mockMvc.perform(post("/api/v1/tenders/" + tenderId + "/status")
                         .header("Authorization", "Bearer " + owner)
@@ -217,6 +221,11 @@ class TenderApiTest extends WorkoraIntegrationTest {
         String requirementId = requirement.path("data").path("id").asText();
         long reqVersion = requirement.path("data").path("version").asLong();
 
+        mockMvc.perform(delete("/api/v1/documents/" + documentId)
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TENDER_DOCUMENT_LINKED"));
+
         mockMvc.perform(patch("/api/v1/tenders/" + tenderId + "/requirements/" + requirementId)
                         .header("Authorization", "Bearer " + owner)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -238,6 +247,20 @@ class TenderApiTest extends WorkoraIntegrationTest {
                 .andExpect(status().isNotFound());
         mockMvc.perform(get("/api/v1/documents/" + documentId + "/download")
                         .header("Authorization", "Bearer " + other))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/v1/tenders/" + tenderId + "/requirements")
+                        .header("Authorization", "Bearer " + other)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Foreign item","category":"EMD"}
+                                """))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(patch("/api/v1/tenders/" + tenderId + "/requirements/" + requirementId)
+                        .header("Authorization", "Bearer " + other)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Foreign edit","category":"EMD","version":0}
+                                """))
                 .andExpect(status().isNotFound());
     }
 
@@ -312,6 +335,172 @@ class TenderApiTest extends WorkoraIntegrationTest {
                         .content(tenderBody("NIT-401", "Bad dates", "OPEN", "10.00", "2026-02-01", "2026-01-01", null)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void openingDateOrderingAndClosedTenderGuardsHold() throws Exception {
+        String owner = token(bootstrap("Opening Co", "Owner O", "tender-opening@example.com", "ChangeMe_123"));
+
+        mockMvc.perform(post("/api/v1/tenders")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenderReference":"NIT-500","title":"Opening order package","tenderType":"OPEN","publicationDate":"2026-01-01","submissionDeadline":"2026-02-01","openingDate":"2026-01-15"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+
+        JsonNode created = read(mockMvc.perform(post("/api/v1/tenders")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenderReference":"NIT-500","title":"Opening order package","tenderType":"OPEN","publicationDate":"2026-01-01","submissionDeadline":"2026-02-01","openingDate":"2026-02-02"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.openingDate").value("2026-02-02"))
+                .andReturn());
+        String tenderId = created.path("data").path("id").asText();
+        long version = created.path("data").path("version").asLong();
+        version = transition(owner, tenderId, "UNDER_REVIEW", false, null, version);
+        version = transition(owner, tenderId, "READY_TO_SUBMIT", false, null, version);
+        version = transition(owner, tenderId, "SUBMITTED", false, null, version);
+        transition(owner, tenderId, "AWARDED", false, "Lowest evaluated bid", version);
+
+        mockMvc.perform(post("/api/v1/tenders/" + tenderId + "/requirements")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Late item","category":"EMD"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TENDER_NOT_EDITABLE"));
+
+        mockMvc.perform(multipart("/api/v1/documents")
+                        .file(new MockMultipartFile("file", "late.pdf", "application/pdf", PDF))
+                        .param("entityType", "TENDER")
+                        .param("entityId", tenderId)
+                        .param("category", "TENDER")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("TENDER_NOT_EDITABLE"));
+    }
+
+    @Test
+    void tenderDocumentAuthorizationPathsHold() throws Exception {
+        JsonNode ownerSession = bootstrap("Doc Auth Co", "Owner D", "tender-docauth@example.com", "ChangeMe_123");
+        String owner = token(ownerSession);
+        UUID tenantId = UUID.fromString(ownerSession.path("user").path("tenantId").asText());
+        member(tenantId, "tender-doc-acc@example.com", "Ann Books", RoleCode.ACCOUNTANT);
+        member(tenantId, "tender-doc-sup@example.com", "Sam Super", RoleCode.SITE_SUPERVISOR);
+        String accountant = loginToken("tender-doc-acc@example.com");
+        String supervisor = loginToken("tender-doc-sup@example.com");
+
+        JsonNode created = read(mockMvc.perform(post("/api/v1/tenders")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tenderBody("NIT-600", "Fencing package", "OPEN", null, null, null, null)))
+                .andExpect(status().isOk())
+                .andReturn());
+        String tenderId = created.path("data").path("id").asText();
+
+        JsonNode uploaded = read(mockMvc.perform(multipart("/api/v1/documents")
+                        .file(new MockMultipartFile("file", "spec.pdf", "application/pdf", PDF))
+                        .param("entityType", "TENDER")
+                        .param("entityId", tenderId)
+                        .param("category", "SPECIFICATION")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andReturn());
+        String documentId = uploaded.path("data").path("id").asText();
+
+        // Accountant: tenders:read + documents:read -> list, get, download and library succeed.
+        mockMvc.perform(get("/api/v1/documents?entityType=TENDER&entityId=" + tenderId)
+                        .header("Authorization", "Bearer " + accountant))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(1));
+        mockMvc.perform(get("/api/v1/documents/" + documentId).header("Authorization", "Bearer " + accountant))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.originalFilename").value("spec.pdf"));
+        mockMvc.perform(get("/api/v1/documents/" + documentId + "/download")
+                        .header("Authorization", "Bearer " + accountant))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/documents?entityType=TENDER").header("Authorization", "Bearer " + accountant))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.totalElements").value(1));
+        // Accountant: no write permission anywhere.
+        mockMvc.perform(multipart("/api/v1/documents")
+                        .file(new MockMultipartFile("file", "acc.pdf", "application/pdf", PDF))
+                        .param("entityType", "TENDER")
+                        .param("entityId", tenderId)
+                        .param("category", "TENDER")
+                        .header("Authorization", "Bearer " + accountant))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/v1/documents/" + documentId).header("Authorization", "Bearer " + accountant))
+                .andExpect(status().isForbidden());
+
+        // Site supervisor: documents:read/reports:submit but no tenders:read -> existence-hiding 404s.
+        mockMvc.perform(get("/api/v1/documents?entityType=TENDER&entityId=" + tenderId)
+                        .header("Authorization", "Bearer " + supervisor))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/documents/" + documentId).header("Authorization", "Bearer " + supervisor))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/documents/" + documentId + "/download")
+                        .header("Authorization", "Bearer " + supervisor))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(multipart("/api/v1/documents")
+                        .file(new MockMultipartFile("file", "sup.pdf", "application/pdf", PDF))
+                        .param("entityType", "TENDER")
+                        .param("entityId", tenderId)
+                        .param("category", "TENDER")
+                        .header("Authorization", "Bearer " + supervisor))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/v1/documents/" + documentId).header("Authorization", "Bearer " + supervisor))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/documents?entityType=TENDER").header("Authorization", "Bearer " + supervisor))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("ENTITY_TYPE_UNAVAILABLE"));
+
+        // Owner can delete an unlinked tender document; afterwards it is gone.
+        mockMvc.perform(delete("/api/v1/documents/" + documentId).header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/documents/" + documentId + "/download")
+                        .header("Authorization", "Bearer " + owner))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void statusHistoryIsAppendOnlyAtDatabaseLevel() throws Exception {
+        String owner = token(bootstrap("History Co", "Owner H", "tender-history@example.com", "ChangeMe_123"));
+        JsonNode created = read(mockMvc.perform(post("/api/v1/tenders")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(tenderBody("NIT-700", "Lighting package", "OPEN", null, null, null, null)))
+                .andExpect(status().isOk())
+                .andReturn());
+        String tenderId = created.path("data").path("id").asText();
+        String historyId = jdbcTemplate.queryForObject(
+                "select id::text from tender_status_history where tender_id = ?::uuid", String.class, tenderId);
+
+        DataAccessException updateFailure = assertThrows(DataAccessException.class,
+                () -> jdbcTemplate.update("update tender_status_history set reason = 'tampered' where id = ?::uuid",
+                        historyId));
+        assertTrue(updateFailure.getMessage().contains("append-only"),
+                "Unexpected update failure: " + updateFailure.getMessage());
+        DataAccessException deleteFailure = assertThrows(DataAccessException.class,
+                () -> jdbcTemplate.update("delete from tender_status_history where id = ?::uuid", historyId));
+        assertTrue(deleteFailure.getMessage().contains("append-only"),
+                "Unexpected delete failure: " + deleteFailure.getMessage());
+
+        String tenantId = jdbcTemplate.queryForObject(
+                "select tenant_id::text from tenders where id = ?::uuid", String.class, tenderId);
+        String actorId = jdbcTemplate.queryForObject(
+                "select created_by_membership_id::text from tenders where id = ?::uuid", String.class, tenderId);
+        int inserted = jdbcTemplate.update("""
+                insert into tender_status_history
+                    (id, tenant_id, tender_id, from_status, to_status, reopen, reason, actor_membership_id, created_at)
+                values (?::uuid, ?::uuid, ?::uuid, 'DRAFT', 'UNDER_REVIEW', false, 'direct insert check', ?::uuid, ?)
+                """, UUID.randomUUID().toString(), tenantId, tenderId, actorId, Timestamp.from(Instant.now()));
+        assertEquals(1, inserted);
     }
 
     private long transition(String token, String tenderId, String status, boolean reopen, String reason, long version)

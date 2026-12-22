@@ -58,6 +58,7 @@ export function TenderDetailPage() {
   const [pendingStatus, setPendingStatus] = useState<TenderStatus | null>(null)
   const [reopenOpen, setReopenOpen] = useState(false)
   const [statusReason, setStatusReason] = useState('')
+  const [reasonError, setReasonError] = useState<string | null>(null)
   const tender = useQuery({
     queryKey: ['tenders', tenderId],
     queryFn: () => apiFetch<TenderRecord>(`/tenders/${tenderId}`),
@@ -81,15 +82,21 @@ export function TenderDetailPage() {
   const save = useMutation({
     mutationFn: () => apiFetch<TenderRecord>(`/tenders/${tenderId}`, {
       method: 'PATCH',
-      body: JSON.stringify(tenderPayload(form, tender.data?.version)),
+      body: JSON.stringify(tenderPayload(form, tender.data?.version, tender.data?.industryDetails)),
     }),
     onSuccess: (updated) => {
       toast.push('Tender updated')
       setError(null)
       setForm(toForm(updated))
+      queryClient.setQueryData(['tenders', tenderId], updated)
       queryClient.invalidateQueries({ queryKey: ['tenders'] })
     },
-    onError: (reason: Error) => setError(reason.message),
+    onError: (reason: Error) => {
+      setError(reason.message)
+      if (reason instanceof ApiClientError && reason.status === 409) {
+        queryClient.invalidateQueries({ queryKey: ['tenders', tenderId] })
+      }
+    },
   })
   const changeStatus = useMutation({
     mutationFn: ({ status, reopen, reason }: { status: TenderStatus; reopen: boolean; reason?: string }) =>
@@ -103,6 +110,7 @@ export function TenderDetailPage() {
       setReopenOpen(false)
       setStatusReason('')
       setForm(toForm(updated))
+      queryClient.setQueryData(['tenders', tenderId], updated)
       queryClient.invalidateQueries({ queryKey: ['tenders'] })
       queryClient.invalidateQueries({ queryKey: ['tender-history', tenderId] })
     },
@@ -110,6 +118,9 @@ export function TenderDetailPage() {
       setPendingStatus(null)
       setReopenOpen(false)
       setError(reason.message)
+      if (reason instanceof ApiClientError && reason.status === 409) {
+        queryClient.invalidateQueries({ queryKey: ['tenders', tenderId] })
+      }
     },
   })
 
@@ -131,6 +142,25 @@ export function TenderDetailPage() {
     save.mutate()
   }
 
+  function requestStatus(status: TenderStatus) {
+    const reasonRequired = status === 'AWARDED' || status === 'NOT_AWARDED' || status === 'CANCELLED'
+    if (reasonRequired && !statusReason.trim()) {
+      setReasonError('Add a reason for this status change — it is recorded in the tender history.')
+      return
+    }
+    setReasonError(null)
+    setPendingStatus(status)
+  }
+
+  function requestReopen() {
+    if (!statusReason.trim()) {
+      setReasonError('Add a reason for reopening — it is recorded in the tender history.')
+      return
+    }
+    setReasonError(null)
+    setReopenOpen(true)
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -144,25 +174,27 @@ export function TenderDetailPage() {
       {canManageStatus && record.allowedTransitions.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {record.allowedTransitions.map((status) => (
-            <Button key={status} variant="secondary" className="min-h-11" onClick={() => setPendingStatus(status)}>
+            <Button key={status} variant="secondary" className="min-h-11" disabled={changeStatus.isPending} onClick={() => requestStatus(status)}>
               Mark {tenderStatusLabel(status).toLowerCase()}
             </Button>
           ))}
         </div>
       )}
       {canManageStatus && record.reopenAllowed && (
-        <Button variant="secondary" className="min-h-11" onClick={() => setReopenOpen(true)}>Reopen tender</Button>
+        <Button variant="secondary" className="min-h-11" disabled={changeStatus.isPending} onClick={requestReopen}>Reopen tender</Button>
       )}
       {canManageStatus && (
         <Field label="Status change reason">
           <textarea
             className="min-h-20 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
             value={statusReason}
-            onChange={(event) => setStatusReason(event.target.value)}
+            maxLength={2000}
+            onChange={(event) => { setStatusReason(event.target.value); setReasonError(null) }}
             placeholder="Required when awarding, rejecting, cancelling, or reopening"
           />
         </Field>
       )}
+      {reasonError && <ErrorText>{reasonError}</ErrorText>}
       <Card className="space-y-4 p-4">
         <TenderForm
           value={form}
@@ -172,7 +204,9 @@ export function TenderDetailPage() {
           submitLabel="Save tender"
           locked={locked || !canWrite}
         />
-        {locked && <Notice>This tender is locked. Reopen it to edit the register details.</Notice>}
+        {locked && (record.status === 'SUBMITTED'
+          ? <Notice>Fields are locked after submission. The checklist and documents can still be updated.</Notice>
+          : <Notice>This tender is closed.{canManageStatus ? ' Reopen it to edit the register details.' : ' Register details can no longer be edited.'}</Notice>)}
         {error && <ErrorText>{error}</ErrorText>}
       </Card>
       {canReadDocuments && (
@@ -198,6 +232,9 @@ export function TenderDetailPage() {
       <Card className="space-y-3 p-4">
         <h2 className="font-medium">Status history</h2>
         {history.isLoading && <Notice>Loading history…</Notice>}
+        {history.isError && (
+          <ErrorText>{history.error instanceof ApiClientError ? history.error.message : 'Unable to load status history'}</ErrorText>
+        )}
         {history.data?.length === 0 && <Notice>No status changes yet.</Notice>}
         <ol className="space-y-2 text-sm">
           {history.data?.map((item) => (
@@ -217,11 +254,11 @@ export function TenderDetailPage() {
       <ConfirmDialog
         open={Boolean(pendingStatus)}
         title={pendingStatus ? `Mark this tender ${tenderStatusLabel(pendingStatus).toLowerCase()}?` : ''}
-        description={needsReason ? 'This change is recorded in tender history. Add a reason.' : 'The server validates this transition. Invalid changes are rejected.'}
+        description={needsReason ? 'This change is recorded in tender history, with the reason you entered.' : 'The server validates this transition. Invalid changes are rejected.'}
         confirmLabel="Update status"
         tone="primary"
         busy={changeStatus.isPending}
-        onCancel={() => { setPendingStatus(null); setStatusReason('') }}
+        onCancel={() => setPendingStatus(null)}
         onConfirm={() => pendingStatus && changeStatus.mutate({ status: pendingStatus, reopen: false, reason: statusReason })}
       />
       <ConfirmDialog
@@ -231,7 +268,7 @@ export function TenderDetailPage() {
         confirmLabel="Reopen"
         tone="primary"
         busy={changeStatus.isPending}
-        onCancel={() => { setReopenOpen(false); setStatusReason('') }}
+        onCancel={() => setReopenOpen(false)}
         onConfirm={() => changeStatus.mutate({ status: 'UNDER_REVIEW', reopen: true, reason: statusReason })}
       />
     </div>

@@ -28,6 +28,8 @@ import com.workora.storage.ObjectStorage;
 import com.workora.tenant.TenantContext;
 import com.workora.tenders.domain.Tender;
 import com.workora.tenders.repo.TenderRepository;
+import com.workora.tenders.repo.TenderRequirementRepository;
+import com.workora.tenders.service.TenderRowLockGate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -74,6 +76,8 @@ public class DocumentService {
     private final SiteRepository siteRepository;
     private final DailySiteReportRepository reportRepository;
     private final TenderRepository tenderRepository;
+    private final TenderRequirementRepository tenderRequirementRepository;
+    private final TenderRowLockGate tenderRowLockGate;
     private final AuditService auditService;
     private final WorkoraProperties properties;
     private final Clock clock;
@@ -92,6 +96,8 @@ public class DocumentService {
             SiteRepository siteRepository,
             DailySiteReportRepository reportRepository,
             TenderRepository tenderRepository,
+            TenderRequirementRepository tenderRequirementRepository,
+            TenderRowLockGate tenderRowLockGate,
             AuditService auditService,
             WorkoraProperties properties,
             Clock clock,
@@ -109,6 +115,8 @@ public class DocumentService {
         this.siteRepository = siteRepository;
         this.reportRepository = reportRepository;
         this.tenderRepository = tenderRepository;
+        this.tenderRequirementRepository = tenderRequirementRepository;
+        this.tenderRowLockGate = tenderRowLockGate;
         this.auditService = auditService;
         this.properties = properties;
         this.clock = clock;
@@ -135,6 +143,15 @@ public class DocumentService {
         try (AutoCloseable ignored = uploadLimiter.acquire(snapshot.membershipId())) {
             String objectKey = objectStorage.allocateKey(snapshot.tenantId(), "documents", detected.displayName());
             Document row = requiresNew.execute(status -> {
+                if (entityType == DocumentEntityType.TENDER) {
+                    Tender tender = tenderRepository.lockByIdAndTenantId(entityId, snapshot.tenantId())
+                            .orElseThrow(() -> ApiException.notFound("Tender not found"));
+                    tenderRowLockGate.afterAcquired(tender.getId());
+                    if (!tender.getStatus().allowsChecklistAndDocuments()) {
+                        throw ApiException.conflict("TENDER_NOT_EDITABLE",
+                                "Documents cannot be changed after this tender is awarded, not awarded, or cancelled");
+                    }
+                }
                 Instant now = clock.instant();
                 Document document = new Document(
                         UUID.randomUUID(), snapshot.tenantId(), entityType, entityId, detected.displayName(),
@@ -231,6 +248,21 @@ public class DocumentService {
     public void delete(UUID id) {
         Document document = requireVisible(id);
         parentAccess.requireWritable(document.getEntityType(), document.getEntityId());
+        if (document.getEntityType() == DocumentEntityType.TENDER) {
+            Tender tender = tenderRepository.lockByIdAndTenantId(
+                    document.getEntityId(), TenantContext.requireTenantId())
+                    .orElseThrow(() -> ApiException.notFound("Tender not found"));
+            tenderRowLockGate.afterAcquired(tender.getId());
+            if (!tender.getStatus().allowsChecklistAndDocuments()) {
+                throw ApiException.conflict("TENDER_NOT_EDITABLE",
+                        "Documents cannot be changed after this tender is awarded, not awarded, or cancelled");
+            }
+            if (tenderRequirementRepository.existsByTenantIdAndSupportingDocumentId(
+                    document.getTenantId(), document.getId())) {
+                throw ApiException.conflict("TENDER_DOCUMENT_LINKED",
+                        "This document is linked to a tender eligibility item. Unlink it before deleting.");
+            }
+        }
         Instant now = clock.instant();
         document.softDelete(TenantContext.require().membershipId(), now);
         documentRepository.save(document);

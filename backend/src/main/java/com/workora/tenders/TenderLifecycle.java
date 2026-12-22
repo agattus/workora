@@ -26,7 +26,7 @@ public final class TenderLifecycle {
             return;
         }
         if (from.isTerminal()) {
-            throw ApiException.conflict("TENDER_CLOSED",
+            throw ApiException.conflict("INVALID_TENDER_STATUS",
                     "Awarded, not-awarded, and cancelled tenders can only be reopened with an explicit reopen action");
         }
         if (!from.permittedTargets().contains(to)) {

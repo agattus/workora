@@ -54,10 +54,18 @@ export function emptyTenderForm(currency = 'INR'): TenderFormValue {
   }
 }
 
-export function tenderPayload(form: TenderFormValue, version?: number) {
+export function tenderPayload(form: TenderFormValue, version?: number, baseDetails?: Record<string, unknown>) {
   const details: Record<string, string> = {}
+  for (const [key, value] of Object.entries(baseDetails ?? {})) {
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      const text = String(value).trim()
+      if (text) details[key] = text
+    }
+  }
   if (form.zone.trim()) details.zone = form.zone.trim()
+  else delete details.zone
   if (form.packageNumber.trim()) details.packageNumber = form.packageNumber.trim()
+  else delete details.packageNumber
   return {
     tenderReference: form.tenderReference.trim() || null,
     title: form.title.trim(),

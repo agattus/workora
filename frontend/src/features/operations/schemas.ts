@@ -134,9 +134,29 @@ export const tenderSchema = z
     message: 'Submission deadline cannot be before publication date',
     path: ['submissionDeadline'],
   })
+  .refine((value) => dateOrder(value.publicationDate, value.documentDownloadDeadline), {
+    message: 'Document download deadline cannot be before publication date',
+    path: ['documentDownloadDeadline'],
+  })
+  .refine((value) => dateOrder(value.publicationDate, value.clarificationDeadline), {
+    message: 'Clarification deadline cannot be before publication date',
+    path: ['clarificationDeadline'],
+  })
+  .refine((value) => dateOrder(value.clarificationDeadline, value.submissionDeadline), {
+    message: 'Submission deadline cannot be before the clarification deadline',
+    path: ['submissionDeadline'],
+  })
   .refine((value) => dateOrder(value.documentDownloadDeadline, value.submissionDeadline), {
     message: 'Submission deadline cannot be before the document download deadline',
     path: ['submissionDeadline'],
+  })
+  .refine((value) => dateOrder(value.publicationDate, value.openingDate), {
+    message: 'Opening date cannot be before publication date',
+    path: ['openingDate'],
+  })
+  .refine((value) => dateOrder(value.submissionDeadline, value.openingDate), {
+    message: 'Opening date cannot be before the submission deadline',
+    path: ['openingDate'],
   })
 
 export const tenderRequirementSchema = z.object({

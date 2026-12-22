@@ -78,6 +78,7 @@ public class TenderService {
     @Transactional(readOnly = true)
     public Page<TenderDtos.TenderListItem> list(int page, int size, String query, String status,
                                                 LocalDate deadlineFrom, LocalDate deadlineTo) {
+        tenderAccess.requireRead();
         if (deadlineFrom != null && deadlineTo != null && deadlineFrom.isAfter(deadlineTo)) {
             throw ApiException.badRequest("VALIDATION_ERROR", "Choose a deadline range that starts before it ends");
         }
@@ -99,6 +100,7 @@ public class TenderService {
 
     @Transactional(readOnly = true)
     public TenderDtos.TenderResponse get(UUID id) {
+        tenderAccess.requireRead();
         return toResponse(tenderAccess.requireTender(id));
     }
 
@@ -123,7 +125,7 @@ public class TenderService {
     @Transactional
     public TenderDtos.TenderResponse update(UUID id, TenderDtos.SaveTenderRequest request) {
         tenderAccess.requireWrite();
-        Tender tender = tenderAccess.requireTender(id);
+        Tender tender = tenderAccess.requireLockedTender(id);
         ensureVersion(tender, request.version());
         if (!tender.getStatus().allowsFieldEdits()) {
             throw ApiException.conflict("TENDER_NOT_EDITABLE",
@@ -140,7 +142,7 @@ public class TenderService {
     @Transactional
     public TenderDtos.TenderResponse changeStatus(UUID id, TenderDtos.ChangeStatusRequest request) {
         tenderAccess.requireManageStatus();
-        Tender tender = tenderAccess.requireTender(id);
+        Tender tender = tenderAccess.requireLockedTender(id);
         ensureVersion(tender, request.version());
         TenderStatus from = tender.getStatus();
         TenderStatus to = parseStatus(request.status());
@@ -171,6 +173,7 @@ public class TenderService {
 
     @Transactional(readOnly = true)
     public List<TenderDtos.StatusHistoryItem> history(UUID tenderId) {
+        tenderAccess.requireRead();
         Tender tender = tenderAccess.requireTender(tenderId);
         return historyRepository.findByTenantIdAndTenderIdOrderByCreatedAtAsc(tender.getTenantId(), tender.getId())
                 .stream()
@@ -180,6 +183,7 @@ public class TenderService {
 
     @Transactional(readOnly = true)
     public List<TenderDtos.RequirementResponse> listRequirements(UUID tenderId) {
+        tenderAccess.requireRead();
         Tender tender = tenderAccess.requireTender(tenderId);
         return requirementRepository.findByTenantIdAndTenderIdOrderByCreatedAtAsc(tender.getTenantId(), tender.getId())
                 .stream()
@@ -190,7 +194,7 @@ public class TenderService {
     @Transactional
     public TenderDtos.RequirementResponse createRequirement(UUID tenderId, TenderDtos.SaveRequirementRequest request) {
         tenderAccess.requireWrite();
-        Tender tender = tenderAccess.requireTender(tenderId);
+        Tender tender = tenderAccess.requireLockedTender(tenderId);
         ensureChecklistEditable(tender);
         Instant now = clock.instant();
         TenderRequirement requirement = new TenderRequirement(
@@ -210,7 +214,7 @@ public class TenderService {
     public TenderDtos.RequirementResponse updateRequirement(UUID tenderId, UUID requirementId,
                                                             TenderDtos.SaveRequirementRequest request) {
         tenderAccess.requireWrite();
-        Tender tender = tenderAccess.requireTender(tenderId);
+        Tender tender = tenderAccess.requireLockedTender(tenderId);
         ensureChecklistEditable(tender);
         TenderRequirement requirement = requireRequirement(tender, requirementId);
         if (request.version() == null || request.version() != requirement.getVersion()) {
@@ -226,7 +230,7 @@ public class TenderService {
     @Transactional
     public void deleteRequirement(UUID tenderId, UUID requirementId) {
         tenderAccess.requireWrite();
-        Tender tender = tenderAccess.requireTender(tenderId);
+        Tender tender = tenderAccess.requireLockedTender(tenderId);
         ensureChecklistEditable(tender);
         TenderRequirement requirement = requireRequirement(tender, requirementId);
         requirementRepository.delete(requirement);
@@ -361,6 +365,10 @@ public class TenderService {
                 "Submission deadline cannot be before the document download deadline");
         ensureNotAfter(tender.getClarificationDeadline(), tender.getSubmissionDeadline(),
                 "Submission deadline cannot be before the clarification deadline");
+        ensureNotAfter(publication, tender.getOpeningDate(),
+                "Opening date cannot be before publication date");
+        ensureNotAfter(tender.getSubmissionDeadline(), tender.getOpeningDate(),
+                "Opening date cannot be before the submission deadline");
     }
 
     private void ensureNotAfter(LocalDate start, LocalDate end, String message) {

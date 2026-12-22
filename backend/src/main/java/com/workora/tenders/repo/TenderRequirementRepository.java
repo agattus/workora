@@ -12,4 +12,6 @@ public interface TenderRequirementRepository extends JpaRepository<TenderRequire
     List<TenderRequirement> findByTenantIdAndTenderIdOrderByCreatedAtAsc(UUID tenantId, UUID tenderId);
 
     Optional<TenderRequirement> findByIdAndTenantIdAndTenderId(UUID id, UUID tenantId, UUID tenderId);
+
+    boolean existsByTenantIdAndSupportingDocumentId(UUID tenantId, UUID supportingDocumentId);
 }

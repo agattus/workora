@@ -12,9 +12,11 @@ import java.util.UUID;
 public class TenderAccess {
 
     private final TenderRepository tenderRepository;
+    private final TenderRowLockGate tenderRowLockGate;
 
-    public TenderAccess(TenderRepository tenderRepository) {
+    public TenderAccess(TenderRepository tenderRepository, TenderRowLockGate tenderRowLockGate) {
         this.tenderRepository = tenderRepository;
+        this.tenderRowLockGate = tenderRowLockGate;
     }
 
     public Tender requireTender(UUID tenderId) {
@@ -23,6 +25,16 @@ public class TenderAccess {
         }
         return tenderRepository.findByIdAndTenantId(tenderId, TenantContext.requireTenantId())
                 .orElseThrow(() -> ApiException.notFound("Tender not found"));
+    }
+
+    public Tender requireLockedTender(UUID tenderId) {
+        if (tenderId == null) {
+            throw ApiException.notFound("Tender not found");
+        }
+        Tender tender = tenderRepository.lockByIdAndTenantId(tenderId, TenantContext.requireTenantId())
+                .orElseThrow(() -> ApiException.notFound("Tender not found"));
+        tenderRowLockGate.afterAcquired(tender.getId());
+        return tender;
     }
 
     public void requireRead() {

@@ -58,6 +58,9 @@ export function DocumentPanel({
       setPendingDelete(null)
       queryClient.invalidateQueries({ queryKey: ['documents', entityType, entityId] })
       queryClient.invalidateQueries({ queryKey: ['document-library'] })
+      if (entityType === 'TENDER') {
+        queryClient.invalidateQueries({ queryKey: ['tender-requirements', entityId] })
+      }
     },
     onError: (reason: Error) => toast.push(reason.message, 'error'),
   })
@@ -170,7 +173,7 @@ export function DocumentPanel({
             <div>
               <p className="font-medium">{document.originalFilename}</p>
               <p className="text-slate-600">
-                {documentCategoryLabel(document.category)} · {formatFileSize(document.sizeBytes)} · {new Date(document.uploadedAt).toLocaleString()} · {scanStatusLabel(document.scanStatus)}
+                {entityType === 'TENDER' ? documentCategoryLabel(document.category) : document.contentType} · {formatFileSize(document.sizeBytes)} · {new Date(document.uploadedAt).toLocaleString()} · {scanStatusLabel(document.scanStatus)}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

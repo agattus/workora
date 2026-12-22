@@ -112,5 +112,28 @@ describe('operations forms', () => {
       publicationDate: '2026-01-01',
       submissionDeadline: '2026-02-01',
     }).success).toBe(true)
+    expect(tenderSchema.safeParse({
+      title: 'Depot package',
+      tenderType: 'OPEN',
+      publicationDate: '2026-02-01',
+      clarificationDeadline: '2026-01-15',
+      submissionDeadline: '2026-03-01',
+    }).success).toBe(false)
+    expect(tenderSchema.safeParse({
+      title: 'Depot package',
+      tenderType: 'OPEN',
+      publicationDate: '2026-01-01',
+      submissionDeadline: '2026-02-01',
+      openingDate: '2026-01-20',
+    }).success).toBe(false)
+    expect(tenderSchema.safeParse({
+      title: 'Depot package',
+      tenderType: 'OPEN',
+      publicationDate: '2026-01-01',
+      documentDownloadDeadline: '2026-01-10',
+      clarificationDeadline: '2026-01-15',
+      submissionDeadline: '2026-02-01',
+      openingDate: '2026-02-02',
+    }).success).toBe(true)
   })
 })

@@ -28,7 +28,7 @@ class TenderLifecycleTest {
         assertEquals("INVALID_TENDER_STATUS", skip.getCode());
         ApiException closed = assertThrows(ApiException.class,
                 () -> TenderLifecycle.assertTransition(TenderStatus.AWARDED, TenderStatus.UNDER_REVIEW, false));
-        assertEquals("TENDER_CLOSED", closed.getCode());
+        assertEquals("INVALID_TENDER_STATUS", closed.getCode());
         TenderLifecycle.assertTransition(TenderStatus.NOT_AWARDED, TenderStatus.UNDER_REVIEW, true);
         ApiException badReopen = assertThrows(ApiException.class,
                 () -> TenderLifecycle.assertTransition(TenderStatus.SUBMITTED, TenderStatus.UNDER_REVIEW, true));

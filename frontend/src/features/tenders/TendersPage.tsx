@@ -7,7 +7,7 @@ import { Input } from '../../components/ui/input'
 import { useToast } from '../../components/Toast'
 import { ApiClientError, apiFetch, apiFetchPage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
-import type { TenderListItem } from '../../lib/types'
+import type { TenderListItem, TenderRecord } from '../../lib/types'
 import { formatShortDate } from '../operations/contractDates'
 import { ErrorText, Notice } from '../operations/fields'
 import { tenderSchema } from '../operations/schemas'
@@ -38,7 +38,7 @@ export function TendersPage() {
     },
   })
   const create = useMutation({
-    mutationFn: () => apiFetch<TenderListItem>('/tenders', { method: 'POST', body: JSON.stringify(tenderPayload(form)) }),
+    mutationFn: () => apiFetch<TenderRecord>('/tenders', { method: 'POST', body: JSON.stringify(tenderPayload(form)) }),
     onSuccess: () => {
       toast.push('Tender created')
       setForm(emptyTenderForm(form.currency))

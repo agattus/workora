@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '../../components/ui/button'
+import { ConfirmDialog } from '../../components/ui/confirm-dialog'
 import { Input } from '../../components/ui/input'
 import { useToast } from '../../components/Toast'
 import { ApiClientError, apiFetch } from '../../lib/api'
@@ -44,6 +45,7 @@ export function TenderChecklist({
   const queryClient = useQueryClient()
   const [form, setForm] = useState<ChecklistForm>(emptyForm())
   const [error, setError] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<TenderRequirementRecord | null>(null)
   const requirements = useQuery({
     queryKey: ['tender-requirements', tenderId],
     queryFn: () => apiFetch<TenderRequirementRecord[]>(`/tenders/${tenderId}/requirements`),
@@ -68,15 +70,23 @@ export function TenderChecklist({
       toast.push('Requirement updated')
       queryClient.invalidateQueries({ queryKey: ['tender-requirements', tenderId] })
     },
-    onError: (reason: Error) => toast.push(reason.message, 'error'),
+    onError: (reason: Error) => {
+      toast.push(reason.message, 'error')
+      queryClient.invalidateQueries({ queryKey: ['tender-requirements', tenderId] })
+    },
   })
   const remove = useMutation({
     mutationFn: (id: string) => apiFetch(`/tenders/${tenderId}/requirements/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       toast.push('Requirement removed')
+      setPendingDelete(null)
       queryClient.invalidateQueries({ queryKey: ['tender-requirements', tenderId] })
     },
-    onError: (reason: Error) => toast.push(reason.message, 'error'),
+    onError: (reason: Error) => {
+      toast.push(reason.message, 'error')
+      setPendingDelete(null)
+      queryClient.invalidateQueries({ queryKey: ['tender-requirements', tenderId] })
+    },
   })
 
   function submit() {
@@ -141,6 +151,11 @@ export function TenderChecklist({
             </select>
           </Field>
           <div className="md:col-span-2">
+            <Field label="Description">
+              <Input value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className="min-h-11" />
+            </Field>
+          </div>
+          <div className="md:col-span-2">
             <Field label="Notes">
               <Input value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} className="min-h-11" />
             </Field>
@@ -164,12 +179,14 @@ export function TenderChecklist({
               {requirementCategoryLabel(item.category)} · {item.mandatory ? 'Mandatory' : 'Optional'} · {requirementStatusLabel(item.status)}
               {item.supportingDocumentName ? ` · ${item.supportingDocumentName}` : ''}
             </p>
+            {item.description && <p className="text-sm text-slate-600">{item.description}</p>}
             {item.notes && <p className="text-sm text-slate-600">{item.notes}</p>}
             {canWrite && (
               <div className="flex flex-wrap gap-2">
                 <select
                   className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
                   value={item.status}
+                  disabled={update.isPending || remove.isPending}
                   aria-label={`Status for ${item.title}`}
                   onChange={(event) => update.mutate({
                     id: item.id,
@@ -186,12 +203,45 @@ export function TenderChecklist({
                 >
                   {requirementStatuses.map((status) => <option key={status} value={status}>{requirementStatusLabel(status)}</option>)}
                 </select>
-                <Button variant="danger" onClick={() => remove.mutate(item.id)}>Remove</Button>
+                <select
+                  className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                  value={item.supportingDocumentId ?? ''}
+                  disabled={update.isPending || remove.isPending}
+                  aria-label={`Supporting document for ${item.title}`}
+                  onChange={(event) => update.mutate({
+                    id: item.id,
+                    body: payload({
+                      title: item.title,
+                      description: item.description ?? '',
+                      category: item.category,
+                      mandatory: item.mandatory,
+                      status: item.status,
+                      notes: item.notes ?? '',
+                      supportingDocumentId: event.target.value,
+                    }, item.version),
+                  })}
+                >
+                  <option value="">No document</option>
+                  {documents.map((document) => (
+                    <option key={document.id} value={document.id}>{document.originalFilename}</option>
+                  ))}
+                </select>
+                <Button variant="danger" disabled={update.isPending || remove.isPending} onClick={() => setPendingDelete(item)}>Remove</Button>
               </div>
             )}
           </li>
         ))}
       </ul>
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Remove this requirement?"
+        description={pendingDelete ? `${pendingDelete.title} will be removed from the eligibility checklist. Linked documents are kept on the tender.` : ''}
+        confirmLabel="Remove"
+        tone="danger"
+        busy={remove.isPending}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => pendingDelete && remove.mutate(pendingDelete.id)}
+      />
     </div>
   )
 }

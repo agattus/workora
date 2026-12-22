@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -113,6 +113,31 @@ describe('TenderDetailPage', () => {
     expect(screen.getByText(/Tender registered/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Mark under review' }))
     expect(screen.getByRole('button', { name: 'Update status' })).toBeInTheDocument()
-    expect(apiFetch).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Update status' }))
+    await waitFor(() => {
+      expect(apiFetch).toHaveBeenCalledWith('/tenders/t1/status', expect.objectContaining({ method: 'POST' }))
+    })
+    const statusCall = vi.mocked(apiFetch).mock.calls.find(([path]) => path === '/tenders/t1/status')
+    const options = statusCall?.[1] as { body?: string }
+    expect(JSON.parse(options.body ?? '{}')).toMatchObject({ status: 'UNDER_REVIEW', reopen: false, version: 1 })
+  })
+
+  it('requires a reason before opening the confirm dialog for terminal transitions', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/app/tenders/t1']}>
+            <Routes>
+              <Route path="/app/tenders/:tenderId" element={<TenderDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Depot electrical package' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark cancelled' }))
+    expect(await screen.findByText(/Add a reason for this status change/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Update status' })).not.toBeInTheDocument()
   })
 })
