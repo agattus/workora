@@ -58,7 +58,7 @@ public class WorkerController {
     @PreAuthorize("hasAuthority('workforce:write')")
     public ApiResponse<WorkerDtos.WorkerResponse> update(
             @PathVariable UUID id,
-            @Valid @RequestBody WorkerDtos.SaveWorkerRequest request
+            @Valid @RequestBody WorkerDtos.PatchWorkerRequest request
     ) {
         return ApiResponse.ok(workerService.update(id, request));
     }

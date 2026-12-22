@@ -9,6 +9,7 @@ import com.workora.tenant.TenantContext;
 import com.workora.workforce.domain.EmploymentType;
 import com.workora.workforce.domain.Worker;
 import com.workora.workforce.domain.WorkerStatus;
+import com.workora.workforce.dto.PatchValue;
 import com.workora.workforce.dto.WorkerDtos;
 import com.workora.workforce.repo.WorkerRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -87,18 +88,14 @@ public class WorkerService {
     }
 
     @Transactional
-    public WorkerDtos.WorkerResponse update(UUID id, WorkerDtos.SaveWorkerRequest request) {
+    public WorkerDtos.WorkerResponse update(UUID id, WorkerDtos.PatchWorkerRequest request) {
         Worker worker = requireWorker(id);
         if (request.version() == null || request.version() != worker.getVersion()) {
             throw ApiException.conflict("STALE_VERSION", "This worker was changed by someone else. Reload and try again.");
         }
         WorkerStatus previousStatus = worker.getStatus();
         UUID previousMembership = worker.getMembershipId();
-        String code = requireCode(request.workerCode());
-        ensureUniqueCode(worker.getTenantId(), code, worker.getId());
-        worker.setWorkerCode(code);
-        worker.setFullName(requireName(request.fullName()));
-        apply(worker, request, clock.instant(), false);
+        applyPatch(worker, request, clock.instant());
         persist(worker);
         auditService.record("WORKER_UPDATED", "worker", worker.getId(), details(worker));
         if (previousStatus != worker.getStatus()) {
@@ -133,6 +130,44 @@ public class WorkerService {
         }
         worker.setMembershipId(resolveMembership(worker, request.membershipId()));
         worker.touch(now);
+    }
+
+    private void applyPatch(Worker worker, WorkerDtos.PatchWorkerRequest request, Instant now) {
+        if (request.workerCode() != null) {
+            String code = requireCode(request.workerCode());
+            ensureUniqueCode(worker.getTenantId(), code, worker.getId());
+            worker.setWorkerCode(code);
+        }
+        if (request.fullName() != null) {
+            worker.setFullName(requireName(request.fullName()));
+        }
+        if (request.employmentType() != null) {
+            worker.setEmploymentType(parseEmploymentType(request.employmentType()));
+        }
+        applyStringPatch(request.phone(), worker::setPhone, this::normalizePhone);
+        applyStringPatch(request.email(), worker::setEmail, this::normalizeEmail);
+        applyStringPatch(request.designation(), worker::setDesignation, this::blankToNull);
+        if (request.joiningDate() != null && request.joiningDate().isPresent()) {
+            worker.setJoiningDate(request.joiningDate().value());
+        }
+        applyStringPatch(request.notes(), worker::setNotes, this::blankToNull);
+        if (request.status() != null && request.status().isPresent()) {
+            if (blank(request.status().value())) {
+                throw ApiException.badRequest("VALIDATION_ERROR", "Worker status is invalid");
+            }
+            worker.setStatus(parseStatus(request.status().value()));
+        }
+        if (request.membershipId() != null && request.membershipId().isPresent()) {
+            worker.setMembershipId(resolveMembership(worker, request.membershipId().value()));
+        }
+        worker.touch(now);
+    }
+
+    private void applyStringPatch(PatchValue<String> field, java.util.function.Consumer<String> setter,
+                                  java.util.function.UnaryOperator<String> normalize) {
+        if (field != null && field.isPresent()) {
+            setter.accept(normalize.apply(field.value()));
+        }
     }
 
     private UUID resolveMembership(Worker worker, UUID membershipId) {

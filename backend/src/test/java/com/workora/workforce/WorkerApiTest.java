@@ -103,8 +103,84 @@ class WorkerApiTest extends WorkoraIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.data.employmentType").value("TEMPORARY"))
+                .andExpect(jsonPath("$.data.membershipName").value("Linked Login"));
+    }
+
+    @Test
+    void patchOmitsPreserveExistingMembershipAndStatus() throws Exception {
+        JsonNode ownerSession = bootstrap("Patch Co", "Owner P", "workforce-patch@example.com", "ChangeMe_123");
+        String owner = token(ownerSession);
+        UUID tenantId = UUID.fromString(ownerSession.path("user").path("tenantId").asText());
+        Membership linked = member(tenantId, "patch-link@example.com", "Patch Login", RoleCode.EMPLOYEE);
+
+        JsonNode created = read(mockMvc.perform(post("/api/v1/workers")
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(workerBody("W-400", "Meena Nair", "EMPLOYEE", "ACTIVE", linked.getId(), null)))
+                .andExpect(status().isOk())
+                .andReturn());
+        String workerId = created.path("data").path("id").asText();
+
+        JsonNode inactive = read(mockMvc.perform(patch("/api/v1/workers/" + workerId)
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(workerBody("W-400", "Meena Nair", "EMPLOYEE", "INACTIVE", linked.getId(),
+                                created.path("data").path("version").asLong())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("INACTIVE"))
+                .andExpect(jsonPath("$.data.membershipName").value("Patch Login"))
+                .andReturn());
+        long inactiveVersion = inactive.path("data").path("version").asLong();
+
+        JsonNode omitted = read(mockMvc.perform(patch("/api/v1/workers/" + workerId)
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":%s,"designation":"Foreman"}
+                                """.formatted(inactiveVersion)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("INACTIVE"))
+                .andExpect(jsonPath("$.data.membershipId").value(linked.getId().toString()))
+                .andExpect(jsonPath("$.data.membershipName").value("Patch Login"))
+                .andExpect(jsonPath("$.data.designation").value("Foreman"))
+                .andReturn());
+
+        JsonNode reactivated = read(mockMvc.perform(patch("/api/v1/workers/" + workerId)
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":%s,"status":"ACTIVE"}
+                                """.formatted(omitted.path("data").path("version").asLong())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.membershipName").value("Patch Login"))
+                .andReturn());
+
+        JsonNode unlinked = read(mockMvc.perform(patch("/api/v1/workers/" + workerId)
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":%s,"membershipId":null}
+                                """.formatted(reactivated.path("data").path("version").asLong())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.data.membershipId").doesNotExist())
-                .andExpect(jsonPath("$.data.membershipName").doesNotExist());
+                .andExpect(jsonPath("$.data.membershipName").doesNotExist())
+                .andReturn());
+
+        mockMvc.perform(patch("/api/v1/workers/" + workerId)
+                        .header("Authorization", "Bearer " + owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"version":%s,"status":"INACTIVE"}
+                                """.formatted(reactivated.path("data").path("version").asLong())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("STALE_VERSION"));
+
+        mockMvc.perform(get("/api/v1/workers/" + workerId).header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.version").value(unlinked.path("data").path("version").asLong()));
     }
 
     @Test

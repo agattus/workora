@@ -27,6 +27,21 @@ public final class WorkerDtos {
     ) {
     }
 
+    public record PatchWorkerRequest(
+            @Size(max = 64) String workerCode,
+            @Size(max = 200) String fullName,
+            PatchValue<String> phone,
+            PatchValue<String> email,
+            PatchValue<String> designation,
+            String employmentType,
+            PatchValue<String> status,
+            PatchValue<LocalDate> joiningDate,
+            PatchValue<UUID> membershipId,
+            PatchValue<String> notes,
+            Long version
+    ) {
+    }
+
     public record WorkerResponse(
             UUID id,
             String workerCode,
