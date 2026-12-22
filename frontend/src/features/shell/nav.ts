@@ -1,6 +1,7 @@
 import {
   Briefcase,
   Building2,
+  ClipboardCheck,
   ClipboardList,
   Contact,
   FileSignature,
@@ -34,6 +35,7 @@ export const primaryNav: NavItem[] = [
   { to: '/app/workforce', label: 'Workforce', icon: Users, permission: 'workforce:read' },
   { to: '/app/sites', label: 'Sites', icon: ClipboardList, permission: 'sites:read' },
   { to: '/app/daily-reports', label: 'Daily reports', icon: NotebookPen, permission: 'reports:read' },
+  { to: '/app/attendance', label: 'Attendance', icon: ClipboardCheck, permission: 'attendance:read' },
   { to: '/app/inventory', label: 'Inventory', icon: Package, comingSoon: true },
   { to: '/app/procurement', label: 'Procurement', icon: ShoppingCart, comingSoon: true },
   { to: '/app/finance', label: 'Finance', icon: Wallet, comingSoon: true },

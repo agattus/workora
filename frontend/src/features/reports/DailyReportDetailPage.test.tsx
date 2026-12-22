@@ -106,9 +106,40 @@ describe('DailyReportDetailPage', () => {
     expect(await screen.findByText(/Yard A/)).toBeInTheDocument()
     expect(screen.getByText('Poured footings')).toBeInTheDocument()
     expect(screen.getByText(/Submitted by Sue/)).toBeInTheDocument()
+    expect(screen.getByText('Named attendance')).toBeInTheDocument()
+    expect(screen.getByText(/No named attendance sheet/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mark reviewed' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Return report' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save draft' })).not.toBeInTheDocument()
+  })
+
+  it('shows named attendance separately from manual headcount', async () => {
+    fetchMock.mockImplementation(async (path: string) => {
+      if (path === '/documents/config') {
+        return { maxBytes: 1000, allowedExtensions: ['pdf'], scanDisclaimer: 'not scanned' }
+      }
+      return report({
+        status: 'REVIEWED',
+        labourCount: 12,
+        attendanceSummary: {
+          attendanceSheetId: 'a1',
+          attendanceStatus: 'SUBMITTED',
+          presentCount: 2,
+          absentCount: 1,
+          halfDayCount: 1,
+          leaveCount: 0,
+          effectiveHeadcount: 2.5,
+          source: 'ATTENDANCE_SHEET',
+        },
+      })
+    })
+    renderPage()
+    expect(await screen.findByText(/Manual headcount 12/)).toBeInTheDocument()
+    expect(screen.getByText('Named attendance')).toBeInTheDocument()
+    expect(screen.getByText('Effective headcount')).toBeInTheDocument()
+    expect(screen.getByText('2.5')).toBeInTheDocument()
+    expect(screen.getByText(/does not overwrite the manual headcount/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open attendance sheet' })).toHaveAttribute('href', '/app/attendance/a1')
   })
 
   it('saves the latest narrative then submits with the updated version', async () => {

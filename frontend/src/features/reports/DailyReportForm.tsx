@@ -97,7 +97,7 @@ export function DailyReportForm({
         />
       </Field>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Workforce headcount">
+        <Field label="Manual headcount">
           <Input inputMode="numeric" value={value.labourCount} onChange={(event) => set('labourCount', event.target.value)} className="min-h-11" />
         </Field>
         <Field label="Supervisory headcount">

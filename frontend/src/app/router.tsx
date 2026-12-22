@@ -9,6 +9,8 @@ import { ContractsPage } from '../features/contracts/ContractsPage'
 import { DocumentsPage } from '../features/documents/DocumentsPage'
 import { CompanySettingsPage } from '../features/company/CompanySettingsPage'
 import { ProjectDetailPage } from '../features/projects/ProjectDetailPage'
+import { AttendancePage } from '../features/attendance/AttendancePage'
+import { AttendanceSheetPage } from '../features/attendance/AttendanceSheetPage'
 import { DailyReportDetailPage } from '../features/reports/DailyReportDetailPage'
 import { DailyReportsPage } from '../features/reports/DailyReportsPage'
 import { SiteDetailPage } from '../features/sites/SiteDetailPage'
@@ -49,6 +51,8 @@ export const router = createBrowserRouter([
           { path: 'sites/:siteId', element: <SiteDetailPage /> },
           { path: 'daily-reports', element: <DailyReportsPage /> },
           { path: 'daily-reports/:reportId', element: <DailyReportDetailPage /> },
+          { path: 'attendance', element: <AttendancePage /> },
+          { path: 'attendance/:attendanceId', element: <AttendanceSheetPage /> },
           { path: 'workforce', element: <WorkforcePage /> },
           { path: 'workforce/:workerId', element: <WorkerDetailPage /> },
           { path: 'documents', element: <DocumentsPage /> },

@@ -75,6 +75,7 @@ describe('SiteDetailPage', () => {
     )
     expect(await screen.findByText('Yard A')).toBeInTheDocument()
     expect(screen.getByText(/P-1/)).toBeInTheDocument()
+    expect(screen.getByText('Attendance')).toBeInTheDocument()
     expect(screen.getByText('Daily site reports')).toBeInTheDocument()
     expect(screen.getByText('No daily reports yet.')).toBeInTheDocument()
     expect(screen.queryByText(/ROLE_CHANGED/)).not.toBeInTheDocument()

@@ -1,5 +1,7 @@
 package com.workora.reports.service;
 
+import com.workora.attendance.dto.AttendanceDtos;
+import com.workora.attendance.service.AttendanceSummaryReader;
 import com.workora.audit.AuditService;
 import com.workora.common.api.PageMeta;
 import com.workora.common.exception.ApiException;
@@ -38,16 +40,19 @@ public class DailySiteReportService {
     private final DailySiteReportAccess reportAccess;
     private final ProjectAccess projectAccess;
     private final CompanyRepository companyRepository;
+    private final AttendanceSummaryReader attendanceSummaryReader;
     private final AuditService auditService;
     private final Clock clock;
 
     public DailySiteReportService(DailySiteReportRepository reportRepository, DailySiteReportAccess reportAccess,
                                   ProjectAccess projectAccess, CompanyRepository companyRepository,
-                                  AuditService auditService, Clock clock) {
+                                  AttendanceSummaryReader attendanceSummaryReader, AuditService auditService,
+                                  Clock clock) {
         this.reportRepository = reportRepository;
         this.reportAccess = reportAccess;
         this.projectAccess = projectAccess;
         this.companyRepository = companyRepository;
+        this.attendanceSummaryReader = attendanceSummaryReader;
         this.auditService = auditService;
         this.clock = clock;
     }
@@ -252,8 +257,14 @@ public class DailySiteReportService {
                 report.getCreatedByMembershipId(),
                 memberName(report.getCreatedByMembershipId()),
                 report.getUpdatedAt(),
-                report.getVersion()
+                report.getVersion(),
+                attendanceSummary(report)
         );
+    }
+
+    private AttendanceDtos.AttendanceHeadcountSummary attendanceSummary(DailySiteReport report) {
+        return attendanceSummaryReader.summaryFor(report.getTenantId(), report.getSiteId(), report.getReportDate())
+                .orElse(null);
     }
 
     private String memberName(UUID membershipId) {

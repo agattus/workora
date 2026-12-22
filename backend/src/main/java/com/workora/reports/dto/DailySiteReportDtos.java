@@ -1,5 +1,6 @@
 package com.workora.reports.dto;
 
+import com.workora.attendance.dto.AttendanceDtos;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -79,7 +80,8 @@ public final class DailySiteReportDtos {
             UUID createdByMembershipId,
             String createdByName,
             Instant updatedAt,
-            long version
+            long version,
+            AttendanceDtos.AttendanceHeadcountSummary attendanceSummary
     ) {
     }
 }

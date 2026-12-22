@@ -309,6 +309,61 @@ export interface DailySiteReportRecord {
   createdByName: string
   updatedAt: string
   version: number
+  attendanceSummary?: AttendanceHeadcountSummary | null
+}
+
+export type AttendanceSheetStatus = 'DRAFT' | 'SUBMITTED' | 'REVIEWED' | 'RETURNED'
+export type WorkerAttendanceStatus = 'PRESENT' | 'ABSENT' | 'HALF_DAY' | 'LEAVE'
+
+export interface AttendanceHeadcountSummary {
+  attendanceSheetId: string
+  attendanceStatus: string
+  presentCount: number
+  absentCount: number
+  halfDayCount: number
+  leaveCount: number
+  effectiveHeadcount: number | string
+  source: string
+}
+
+export interface WorkerAttendanceEntry {
+  workerId: string
+  workerCode: string
+  fullName: string
+  employmentType: EmploymentType
+  workerStatus: WorkerStatus
+  status: WorkerAttendanceStatus
+  remarks: string | null
+}
+
+export interface AttendanceSheetRecord {
+  id: string
+  siteId: string
+  siteCode: string
+  siteName: string
+  projectId: string
+  projectNumber: string
+  projectName: string
+  attendanceDate: string
+  status: AttendanceSheetStatus
+  summary: AttendanceHeadcountSummary
+  entries: WorkerAttendanceEntry[]
+  submittedAt: string | null
+  submittedByMembershipId: string | null
+  submittedByName: string | null
+  reviewedAt: string | null
+  reviewedByMembershipId: string | null
+  reviewedByName: string | null
+  reviewNote: string | null
+  lastReturnedAt: string | null
+  lastReturnedByMembershipId: string | null
+  lastReturnedByName: string | null
+  lastReturnNote: string | null
+  returnHistory: Record<string, unknown>[]
+  createdByMembershipId: string
+  createdByName: string
+  updatedAt: string
+  version: number
 }
 
 export type WorkerStatus = 'ACTIVE' | 'INACTIVE'
