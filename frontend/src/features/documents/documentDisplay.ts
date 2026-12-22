@@ -1,4 +1,20 @@
-export const libraryEntityTypes = ['PROJECT', 'CONTRACT', 'SITE', 'SITE_REPORT'] as const
+export const libraryEntityTypes = ['PROJECT', 'CONTRACT', 'SITE', 'SITE_REPORT', 'TENDER'] as const
+
+export const tenderDocumentCategories = [
+  { value: 'TENDER', label: 'Main tender document' },
+  { value: 'CORRIGENDUM', label: 'Corrigendum / addendum' },
+  { value: 'BOQ', label: 'BOQ' },
+  { value: 'SPECIFICATION', label: 'Technical specification' },
+  { value: 'DRAWING', label: 'Drawing' },
+  { value: 'ELIGIBILITY', label: 'Eligibility document' },
+  { value: 'CERTIFICATE', label: 'Certificate' },
+  { value: 'SUPPORTING', label: 'Supporting document' },
+  { value: 'OTHER', label: 'Other' },
+] as const
+
+export function documentCategoryLabel(category: string): string {
+  return tenderDocumentCategories.find((item) => item.value === category)?.label ?? category
+}
 
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -18,6 +34,7 @@ export function entityTypeLabel(entityType: string): string {
   if (entityType === 'CONTRACT') return 'Contract'
   if (entityType === 'SITE') return 'Site'
   if (entityType === 'SITE_REPORT') return 'Site report'
+  if (entityType === 'TENDER') return 'Tender'
   return entityType
 }
 
@@ -26,6 +43,7 @@ export function entityHref(entityType: string, entityId: string): string | null 
   if (entityType === 'CONTRACT') return `/app/contracts/${entityId}`
   if (entityType === 'SITE') return `/app/sites/${entityId}`
   if (entityType === 'SITE_REPORT') return `/app/daily-reports/${entityId}`
+  if (entityType === 'TENDER') return `/app/tenders/${entityId}`
   return null
 }
 

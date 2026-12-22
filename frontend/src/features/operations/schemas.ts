@@ -96,6 +96,59 @@ export const workerSchema = z.object({
   notes: z.string().max(2000).optional(),
 })
 
+const optionalMoney = z.string().optional().refine((value) => {
+  if (!value?.trim()) return true
+  return /^\d{1,16}(\.\d{1,2})?$/.test(value.trim())
+}, 'Enter an amount with up to 2 decimal places')
+
+const optionalIsoDate = z.string().optional().refine(
+  (value) => !value?.trim() || /^\d{4}-\d{2}-\d{2}$/.test(value),
+  'Enter a valid date',
+)
+
+export const tenderSchema = z
+  .object({
+    tenderReference: z.string().max(80).optional(),
+    title: z.string().trim().min(1, 'Tender title is required').max(300),
+    description: z.string().max(8000).optional(),
+    issuingOrganization: z.string().max(200).optional(),
+    department: z.string().max(200).optional(),
+    location: z.string().max(200).optional(),
+    industry: z.string().max(80).optional(),
+    tenderType: z.enum(['OPEN', 'LIMITED', 'SINGLE', 'EOI', 'RFP', 'RFQ', 'OTHER']),
+    estimatedValue: optionalMoney,
+    currency: z.string().optional().refine((value) => !value?.trim() || /^[A-Za-z]{3}$/.test(value.trim()), 'Use a 3-letter currency code'),
+    emdAmount: optionalMoney,
+    tenderFee: optionalMoney,
+    publicationDate: optionalIsoDate,
+    documentDownloadDeadline: optionalIsoDate,
+    clarificationDeadline: optionalIsoDate,
+    submissionDeadline: optionalIsoDate,
+    openingDate: optionalIsoDate,
+    expectedCompletionPeriod: z.string().max(120).optional(),
+    internalNotes: z.string().max(4000).optional(),
+    zone: z.string().max(80).optional(),
+    packageNumber: z.string().max(80).optional(),
+  })
+  .refine((value) => dateOrder(value.publicationDate, value.submissionDeadline), {
+    message: 'Submission deadline cannot be before publication date',
+    path: ['submissionDeadline'],
+  })
+  .refine((value) => dateOrder(value.documentDownloadDeadline, value.submissionDeadline), {
+    message: 'Submission deadline cannot be before the document download deadline',
+    path: ['submissionDeadline'],
+  })
+
+export const tenderRequirementSchema = z.object({
+  title: z.string().trim().min(1, 'Requirement title is required').max(300),
+  description: z.string().max(4000).optional(),
+  category: z.enum(['TECHNICAL', 'SIMILAR_WORK', 'FINANCIAL_TURNOVER', 'EMD', 'CERTIFICATES', 'STATUTORY', 'DECLARATIONS', 'OTHER']),
+  mandatory: z.boolean(),
+  status: z.enum(['NOT_STARTED', 'IN_PROGRESS', 'SATISFIED', 'NOT_APPLICABLE']),
+  notes: z.string().max(2000).optional(),
+  supportingDocumentId: z.string().optional(),
+})
+
 export const dailyReportSchema = z.object({
   reportDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Report date is required'),
   weather: z.string().max(80).optional(),

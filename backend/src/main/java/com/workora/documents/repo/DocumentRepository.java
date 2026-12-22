@@ -106,12 +106,22 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
                       )
                   )
                 )
+                or (
+                  d.entityType = com.workora.documents.domain.DocumentEntityType.TENDER
+                  and :projectId is null
+                  and :canReadTenders = true
+                  and d.entityId in (
+                    select t.id from com.workora.tenders.domain.Tender t
+                    where t.tenantId = :tenantId
+                  )
+                )
               )
             """)
     Page<Document> searchLibrary(
             @Param("tenantId") UUID tenantId,
             @Param("membershipId") UUID membershipId,
             @Param("seesAll") boolean seesAll,
+            @Param("canReadTenders") boolean canReadTenders,
             @Param("types") Collection<DocumentEntityType> types,
             @Param("projectId") UUID projectId,
             @Param("q") String query,

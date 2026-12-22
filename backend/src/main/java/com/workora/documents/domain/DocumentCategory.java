@@ -9,5 +9,9 @@ public enum DocumentCategory {
     CERTIFICATE,
     BOQ,
     INVOICE,
-    OTHER
+    OTHER,
+    TENDER,
+    CORRIGENDUM,
+    ELIGIBILITY,
+    SUPPORTING
 }

@@ -7,7 +7,7 @@ import { ApiClientError, apiFetch, apiFetchBlob, apiFetchPage, apiUpload } from 
 import { useAuth } from '../../lib/auth'
 import type { DocumentConfig, DocumentRecord } from '../../lib/types'
 import { ErrorText, Notice } from '../operations/fields'
-import { formatFileSize, isAllowedDocument, scanStatusLabel } from './documentDisplay'
+import { documentCategoryLabel, formatFileSize, isAllowedDocument, scanStatusLabel } from './documentDisplay'
 
 interface UploadItem {
   id: string
@@ -22,11 +22,15 @@ export function DocumentPanel({
   entityId,
   canMutate,
   heading = 'Documents',
+  categories,
+  defaultCategory = 'GENERAL',
 }: {
-  entityType: 'PROJECT' | 'CONTRACT' | 'SITE' | 'SITE_REPORT'
+  entityType: 'PROJECT' | 'CONTRACT' | 'SITE' | 'SITE_REPORT' | 'TENDER'
   entityId: string
   canMutate?: boolean
   heading?: string
+  categories?: { value: string; label: string }[]
+  defaultCategory?: string
 }) {
   const { hasPermission } = useAuth()
   const canRead = hasPermission('documents:read')
@@ -36,6 +40,7 @@ export function DocumentPanel({
   const [dragOver, setDragOver] = useState(false)
   const [queue, setQueue] = useState<UploadItem[]>([])
   const [pendingDelete, setPendingDelete] = useState<DocumentRecord | null>(null)
+  const [category, setCategory] = useState(defaultCategory)
   const config = useQuery({
     queryKey: ['documents-config'],
     queryFn: () => apiFetch<DocumentConfig>('/documents/config'),
@@ -75,7 +80,7 @@ export function DocumentPanel({
       body.append('file', file)
       try {
         await apiUpload<DocumentRecord>(
-          `/documents?entityType=${entityType}&entityId=${entityId}&category=GENERAL`,
+          `/documents?entityType=${entityType}&entityId=${entityId}&category=${encodeURIComponent(category)}`,
           body,
           (percent) => setQueue((current) => current.map((item) => item.id === id ? { ...item, progress: percent } : item)),
         )
@@ -111,6 +116,16 @@ export function DocumentPanel({
       </div>
       {documents.isLoading && <Notice>Loading documents…</Notice>}
       {documents.isError && <ErrorText>{documents.error instanceof ApiClientError ? documents.error.message : 'Unable to load documents'}</ErrorText>}
+      {canWrite && categories && categories.length > 0 && (
+        <select
+          className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+          value={category}
+          onChange={(event) => setCategory(event.target.value)}
+          aria-label="Document category"
+        >
+          {categories.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </select>
+      )}
       {canWrite && (
         <label
           className={`block cursor-pointer rounded-lg border border-dashed px-4 py-6 text-center text-sm ${dragOver ? 'border-brand-blue bg-slate-50' : 'border-slate-300'}`}
@@ -155,7 +170,7 @@ export function DocumentPanel({
             <div>
               <p className="font-medium">{document.originalFilename}</p>
               <p className="text-slate-600">
-                {document.contentType} · {formatFileSize(document.sizeBytes)} · {new Date(document.uploadedAt).toLocaleString()} · {scanStatusLabel(document.scanStatus)}
+                {documentCategoryLabel(document.category)} · {formatFileSize(document.sizeBytes)} · {new Date(document.uploadedAt).toLocaleString()} · {scanStatusLabel(document.scanStatus)}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

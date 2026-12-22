@@ -8,6 +8,7 @@ describe('navigation', () => {
       'Clients',
       'Projects',
       'Contracts',
+      'Tenders',
       'Workforce',
       'Sites',
       'Daily reports',
@@ -37,6 +38,8 @@ describe('navigation', () => {
     expect(primaryNav.find((item) => item.label === 'Settings')?.permission).toBe('company:read')
     expect(primaryNav.find((item) => item.label === 'Projects')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Contracts')?.permission).toBe('contracts:read')
+    expect(primaryNav.find((item) => item.label === 'Tenders')?.permission).toBe('tenders:read')
+    expect(primaryNav.find((item) => item.label === 'Tenders')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Sites')?.permission).toBe('sites:read')
     expect(primaryNav.find((item) => item.label === 'Sites')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Daily reports')?.permission).toBe('reports:read')

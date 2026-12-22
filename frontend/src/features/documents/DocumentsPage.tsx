@@ -89,7 +89,7 @@ export function DocumentsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-brand-text">Documents</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Manage your company&apos;s project, contract, and site documents.
+          Manage your company&apos;s project, contract, site, and tender documents.
         </p>
         {!documents.isError && !documents.isLoading && (
           <p className="mt-1 text-sm text-slate-600">{total} {total === 1 ? 'document' : 'documents'}</p>
@@ -148,7 +148,7 @@ export function DocumentsPage() {
         <Notice>
           {filtersActive
             ? 'No documents match this search.'
-            : 'No documents yet. Upload files from a project, contract, site, or daily report.'}
+            : 'No documents yet. Upload files from a project, contract, site, daily report, or tender.'}
         </Notice>
       )}
       {rows.length > 0 && (
