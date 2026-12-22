@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clientSchema, contractSchema, dailyReportSchema, projectSchema, siteSchema } from './schemas'
+import { clientSchema, contractSchema, dailyReportSchema, projectSchema, siteSchema, workerSchema } from './schemas'
 
 describe('operations forms', () => {
   it('requires a client name and a decimal contract value', () => {
@@ -44,6 +44,36 @@ describe('operations forms', () => {
       name: 'Yard',
       siteCode: 'YA-1',
       status: 'PLANNED',
+    }).success).toBe(true)
+  })
+
+  it('requires a worker code, name, and valid optional email', () => {
+    expect(workerSchema.safeParse({
+      workerCode: '  ',
+      fullName: 'Ravi',
+      employmentType: 'CONTRACTOR',
+      status: 'ACTIVE',
+    }).success).toBe(false)
+    expect(workerSchema.safeParse({
+      workerCode: 'W-1',
+      fullName: '  ',
+      employmentType: 'CONTRACTOR',
+      status: 'ACTIVE',
+    }).success).toBe(false)
+    expect(workerSchema.safeParse({
+      workerCode: 'W-1',
+      fullName: 'Ravi',
+      email: 'not-an-email',
+      employmentType: 'CONTRACTOR',
+      status: 'ACTIVE',
+    }).success).toBe(false)
+    expect(workerSchema.safeParse({
+      workerCode: 'W-1',
+      fullName: 'Ravi',
+      phone: '9990001111',
+      email: 'ravi@example.com',
+      employmentType: 'CONTRACTOR',
+      status: 'ACTIVE',
     }).success).toBe(true)
   })
 

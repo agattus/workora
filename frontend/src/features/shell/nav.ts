@@ -31,7 +31,7 @@ export const primaryNav: NavItem[] = [
   { to: '/app/clients', label: 'Clients', icon: Contact, permission: 'projects:read' },
   { to: '/app/projects', label: 'Projects', icon: FolderKanban, permission: 'projects:read' },
   { to: '/app/contracts', label: 'Contracts', icon: FileSignature, permission: 'contracts:read' },
-  { to: '/app/workforce', label: 'Workforce', icon: Users, comingSoon: true },
+  { to: '/app/workforce', label: 'Workforce', icon: Users, permission: 'workforce:read' },
   { to: '/app/sites', label: 'Sites', icon: ClipboardList, permission: 'sites:read' },
   { to: '/app/daily-reports', label: 'Daily reports', icon: NotebookPen, permission: 'reports:read' },
   { to: '/app/inventory', label: 'Inventory', icon: Package, comingSoon: true },
@@ -45,7 +45,6 @@ export const primaryNav: NavItem[] = [
 ]
 
 export const laterPhaseCopy: Record<string, { title: string; phase: string }> = {
-  workforce: { title: 'Workforce', phase: 'Phase 1' },
   inventory: { title: 'Inventory', phase: 'Phase 2' },
   procurement: { title: 'Procurement', phase: 'Phase 2' },
   finance: { title: 'Finance', phase: 'Phase 3' },

@@ -20,6 +20,8 @@ import { AppShell } from '../features/shell/AppShell'
 import { laterPhaseCopy } from '../features/shell/nav'
 import { UnavailablePage } from '../features/shell/UnavailablePage'
 import { UsersSettingsPage } from '../features/users/UsersSettingsPage'
+import { WorkerDetailPage } from '../features/workforce/WorkerDetailPage'
+import { WorkforcePage } from '../features/workforce/WorkforcePage'
 import { RequireAuth } from './RequireAuth'
 
 export const router = createBrowserRouter([
@@ -46,6 +48,8 @@ export const router = createBrowserRouter([
           { path: 'sites/:siteId', element: <SiteDetailPage /> },
           { path: 'daily-reports', element: <DailyReportsPage /> },
           { path: 'daily-reports/:reportId', element: <DailyReportDetailPage /> },
+          { path: 'workforce', element: <WorkforcePage /> },
+          { path: 'workforce/:workerId', element: <WorkerDetailPage /> },
           ...Object.entries(laterPhaseCopy).map(([path, copy]) => ({
             path,
             element: <UnavailablePage title={copy.title} phase={copy.phase} />,
