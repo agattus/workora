@@ -81,14 +81,22 @@ export function DailyReportDetailPage() {
     onError: (reason: Error) => setError(reason.message),
   })
   const submit = useMutation({
-    mutationFn: () => apiFetch(`/daily-reports/${reportId}/submit`, {
-      method: 'POST',
-      body: JSON.stringify({ version: report.data?.version ?? 0 }),
-    }),
-    onSuccess: () => {
+    mutationFn: async () => {
+      const saved = await apiFetch<DailySiteReportRecord>(`/daily-reports/${reportId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload(form, report.data?.version ?? 0)),
+      })
+      queryClient.setQueryData(['daily-reports', reportId], saved)
+      return apiFetch<DailySiteReportRecord>(`/daily-reports/${reportId}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({ version: saved.version }),
+      })
+    },
+    onSuccess: (submitted) => {
       toast.push('Report submitted')
       setConfirmSubmit(false)
       setError(null)
+      queryClient.setQueryData(['daily-reports', reportId], submitted)
       queryClient.invalidateQueries({ queryKey: ['daily-reports'] })
     },
     onError: (reason: Error) => {
@@ -139,14 +147,30 @@ export function DailyReportDetailPage() {
   const editable = canSubmit && (record.status === 'DRAFT' || record.status === 'RETURNED')
   const attachmentsOpen = record.status === 'DRAFT' || record.status === 'RETURNED'
   const canMutatePhotos = attachmentsOpen && (hasPermission('documents:write') || canSubmit)
+  const persistBusy = save.isPending || submit.isPending
 
-  function saveDraft() {
+  function validateForm() {
     const parsed = dailyReportSchema.safeParse(form)
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Check the report')
+      return false
+    }
+    return true
+  }
+
+  function saveDraft() {
+    if (persistBusy) return
+    if (!validateForm()) return
+    save.mutate()
+  }
+
+  function persistAndSubmit() {
+    if (persistBusy) return
+    if (!validateForm()) {
+      setConfirmSubmit(false)
       return
     }
-    save.mutate()
+    submit.mutate()
   }
 
   return (
@@ -178,8 +202,8 @@ export function DailyReportDetailPage() {
       {editable ? (
         <Card className="space-y-3 p-4">
           <h2 className="font-medium">Edit report</h2>
-          <DailyReportForm value={form} onChange={setForm} onSubmit={saveDraft} pending={save.isPending} submitLabel="Save draft" />
-          <Button className="min-h-11" disabled={!form.workDone.trim() || submit.isPending} onClick={() => setConfirmSubmit(true)}>
+          <DailyReportForm value={form} onChange={setForm} onSubmit={saveDraft} pending={persistBusy} submitLabel="Save draft" />
+          <Button className="min-h-11" disabled={!form.workDone.trim() || persistBusy} onClick={() => setConfirmSubmit(true)}>
             Submit report
           </Button>
         </Card>
@@ -223,9 +247,9 @@ export function DailyReportDetailPage() {
         title="Submit this report?"
         description="Submitted reports cannot be edited unless a reviewer returns them."
         confirmLabel="Submit"
-        busy={submit.isPending}
+        busy={persistBusy}
         onCancel={() => setConfirmSubmit(false)}
-        onConfirm={() => submit.mutate()}
+        onConfirm={persistAndSubmit}
       />
       <ConfirmDialog
         open={confirmReview}
