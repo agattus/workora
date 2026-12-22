@@ -38,7 +38,7 @@ export const primaryNav: NavItem[] = [
   { to: '/app/procurement', label: 'Procurement', icon: ShoppingCart, comingSoon: true },
   { to: '/app/finance', label: 'Finance', icon: Wallet, comingSoon: true },
   { to: '/app/billing', label: 'Billing', icon: Receipt, comingSoon: true },
-  { to: '/app/documents', label: 'Documents', icon: FileText, comingSoon: true },
+  { to: '/app/documents', label: 'Documents', icon: FileText, permission: 'documents:read' },
   { to: '/app/reports', label: 'Reports', icon: Briefcase, comingSoon: true },
   { to: '/app/ai', label: 'Workora AI', icon: Sparkles, comingSoon: true },
   { to: '/app/settings/company', label: 'Settings', icon: Settings, permission: 'company:read' },
@@ -49,7 +49,6 @@ export const laterPhaseCopy: Record<string, { title: string; phase: string }> = 
   procurement: { title: 'Procurement', phase: 'Phase 2' },
   finance: { title: 'Finance', phase: 'Phase 3' },
   billing: { title: 'Billing', phase: 'Phase 3' },
-  documents: { title: 'Documents', phase: 'Phase 4' },
   reports: { title: 'Reports', phase: 'Phase 4' },
   ai: { title: 'Workora AI', phase: 'Phase 5' },
 }

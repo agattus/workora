@@ -5,6 +5,7 @@ import com.workora.documents.dto.DocumentDtos;
 import com.workora.documents.service.DocumentService;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -54,12 +56,20 @@ public class DocumentController {
     @GetMapping
     @PreAuthorize("hasAuthority('documents:read')")
     public ApiResponse<List<DocumentDtos.DocumentResponse>> list(
-            @RequestParam String entityType,
-            @RequestParam UUID entityId,
+            @RequestParam(required = false) String entityType,
+            @RequestParam(required = false) UUID entityId,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) UUID projectId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate uploadedFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate uploadedTo,
+            @RequestParam(defaultValue = "newest") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        Page<DocumentDtos.DocumentResponse> result = documentService.list(page, Math.min(size, 100), entityType, entityId);
+        int bounded = Math.min(size, 100);
+        Page<DocumentDtos.DocumentResponse> result = entityId != null
+                ? documentService.list(page, bounded, entityType, entityId)
+                : documentService.listLibrary(page, bounded, q, entityType, projectId, uploadedFrom, uploadedTo, sort);
         return ApiResponse.ok(result.getContent(), documentService.meta(result));
     }
 

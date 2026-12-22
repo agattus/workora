@@ -14,6 +14,7 @@ import com.workora.sites.service.SiteAccess;
 import com.workora.tenant.TenantContext;
 import org.springframework.stereotype.Component;
 
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
@@ -21,9 +22,9 @@ import java.util.UUID;
 @Component
 public class DocumentParentAccess {
 
-    private static final Set<DocumentEntityType> IMPLEMENTED = EnumSet.of(
+    public static final Set<DocumentEntityType> IMPLEMENTED = Collections.unmodifiableSet(EnumSet.of(
             DocumentEntityType.PROJECT, DocumentEntityType.CONTRACT, DocumentEntityType.SITE,
-            DocumentEntityType.SITE_REPORT);
+            DocumentEntityType.SITE_REPORT));
 
     private final ProjectAccess projectAccess;
     private final ContractRepository contractRepository;

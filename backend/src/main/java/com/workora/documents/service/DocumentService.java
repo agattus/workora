@@ -4,6 +4,8 @@ import com.workora.audit.AuditService;
 import com.workora.common.api.PageMeta;
 import com.workora.common.config.WorkoraProperties;
 import com.workora.common.exception.ApiException;
+import com.workora.contracts.domain.Contract;
+import com.workora.contracts.repo.ContractRepository;
 import com.workora.documents.domain.Document;
 import com.workora.documents.domain.DocumentCategory;
 import com.workora.documents.domain.DocumentEntityType;
@@ -15,6 +17,13 @@ import com.workora.documents.repo.DocumentRepository;
 import com.workora.documents.validation.DocumentFileValidator;
 import com.workora.identity.domain.Membership;
 import com.workora.identity.repo.MembershipRepository;
+import com.workora.projects.domain.Project;
+import com.workora.projects.repo.ProjectRepository;
+import com.workora.projects.service.ProjectAccess;
+import com.workora.reports.domain.DailySiteReport;
+import com.workora.reports.repo.DailySiteReportRepository;
+import com.workora.sites.domain.Site;
+import com.workora.sites.repo.SiteRepository;
 import com.workora.storage.ObjectStorage;
 import com.workora.tenant.TenantContext;
 import org.springframework.data.domain.Page;
@@ -34,9 +43,19 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class DocumentService {
@@ -47,6 +66,11 @@ public class DocumentService {
     private final DocumentUploadLimiter uploadLimiter;
     private final ObjectStorage objectStorage;
     private final MembershipRepository membershipRepository;
+    private final ProjectAccess projectAccess;
+    private final ProjectRepository projectRepository;
+    private final ContractRepository contractRepository;
+    private final SiteRepository siteRepository;
+    private final DailySiteReportRepository reportRepository;
     private final AuditService auditService;
     private final WorkoraProperties properties;
     private final Clock clock;
@@ -59,6 +83,11 @@ public class DocumentService {
             DocumentUploadLimiter uploadLimiter,
             ObjectStorage objectStorage,
             MembershipRepository membershipRepository,
+            ProjectAccess projectAccess,
+            ProjectRepository projectRepository,
+            ContractRepository contractRepository,
+            SiteRepository siteRepository,
+            DailySiteReportRepository reportRepository,
             AuditService auditService,
             WorkoraProperties properties,
             Clock clock,
@@ -70,6 +99,11 @@ public class DocumentService {
         this.uploadLimiter = uploadLimiter;
         this.objectStorage = objectStorage;
         this.membershipRepository = membershipRepository;
+        this.projectAccess = projectAccess;
+        this.projectRepository = projectRepository;
+        this.contractRepository = contractRepository;
+        this.siteRepository = siteRepository;
+        this.reportRepository = reportRepository;
         this.auditService = auditService;
         this.properties = properties;
         this.clock = clock;
@@ -138,6 +172,31 @@ public class DocumentService {
                         TenantContext.requireTenantId(), entityType, entityId, DocumentStatus.ACTIVE,
                         DocumentScanStatus.QUARANTINED, pageable)
                 .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<DocumentDtos.DocumentResponse> listLibrary(int page, int size, String query, String entityTypeValue,
+                                                          UUID projectId, LocalDate uploadedFrom, LocalDate uploadedTo,
+                                                          String sort) {
+        if (projectId != null) {
+            projectAccess.requireProject(projectId);
+        }
+        if (uploadedFrom != null && uploadedTo != null && uploadedFrom.isAfter(uploadedTo)) {
+            throw ApiException.badRequest("VALIDATION_ERROR", "Choose an upload date range that starts before it ends");
+        }
+        Set<DocumentEntityType> types = libraryTypes(entityTypeValue);
+        Instant from = uploadedFrom == null ? Instant.EPOCH : uploadedFrom.atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant toExclusive = uploadedTo == null
+                ? Instant.parse("9999-12-31T00:00:00Z")
+                : uploadedTo.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        String q = query == null ? "" : query.trim();
+        PageRequest pageable = PageRequest.of(page, size, librarySort(sort));
+        TenantContext.Snapshot snapshot = TenantContext.require();
+        Page<Document> result = documentRepository.searchLibrary(
+                snapshot.tenantId(), snapshot.membershipId(), projectAccess.seesAllProjects(),
+                types, projectId, q, from, toExclusive, pageable);
+        Map<UUID, DocumentDtos.DocumentResponse> enriched = enrichLibrary(result.getContent());
+        return result.map(document -> enriched.getOrDefault(document.getId(), toResponse(document)));
     }
 
     public PageMeta meta(Page<?> page) {
@@ -216,10 +275,11 @@ public class DocumentService {
     }
 
     private DocumentDtos.DocumentResponse toResponse(Document document) {
-        String uploader = membershipRepository.findWithUserAndRole(document.getUploadedByMembershipId())
-                .map(Membership::getUser)
-                .map(user -> user.getFullName())
-                .orElse("Unknown");
+        return toResponse(document, uploaderName(document.getUploadedByMembershipId()), null, null, null, null);
+    }
+
+    private DocumentDtos.DocumentResponse toResponse(Document document, String uploader, UUID projectId,
+                                                     String projectName, String projectNumber, String relatedName) {
         return new DocumentDtos.DocumentResponse(
                 document.getId(),
                 document.getOriginalFilename(),
@@ -232,8 +292,146 @@ public class DocumentService {
                 document.getCreatedAt(),
                 document.getStatus(),
                 document.getScanStatus(),
-                document.getVersionNumber()
+                document.getVersionNumber(),
+                projectId,
+                projectName,
+                projectNumber,
+                relatedName
         );
+    }
+
+    private Map<UUID, DocumentDtos.DocumentResponse> enrichLibrary(List<Document> documents) {
+        Map<UUID, DocumentDtos.DocumentResponse> mapped = new HashMap<>();
+        if (documents.isEmpty()) {
+            return mapped;
+        }
+        UUID tenantId = TenantContext.requireTenantId();
+        Set<UUID> projectIds = new HashSet<>();
+        Set<UUID> contractIds = new HashSet<>();
+        Set<UUID> siteIds = new HashSet<>();
+        Set<UUID> reportIds = new HashSet<>();
+        Set<UUID> uploaderIds = new HashSet<>();
+        for (Document document : documents) {
+            uploaderIds.add(document.getUploadedByMembershipId());
+            switch (document.getEntityType()) {
+                case PROJECT -> projectIds.add(document.getEntityId());
+                case CONTRACT -> contractIds.add(document.getEntityId());
+                case SITE -> siteIds.add(document.getEntityId());
+                case SITE_REPORT -> reportIds.add(document.getEntityId());
+                default -> {
+                }
+            }
+        }
+        Map<UUID, Contract> contracts = byId(load(contractIds, ids -> contractRepository.findByTenantIdAndIdIn(tenantId, ids)), Contract::getId);
+        Map<UUID, DailySiteReport> reports = byId(load(reportIds, ids -> reportRepository.findByTenantIdAndIdIn(tenantId, ids)), DailySiteReport::getId);
+        for (Contract contract : contracts.values()) {
+            projectIds.add(contract.getProjectId());
+        }
+        for (DailySiteReport report : reports.values()) {
+            siteIds.add(report.getSiteId());
+        }
+        Map<UUID, Site> sites = byId(load(siteIds, ids -> siteRepository.findByTenantIdAndIdIn(tenantId, ids)), Site::getId);
+        for (Site site : sites.values()) {
+            projectIds.add(site.getProjectId());
+        }
+        Map<UUID, Project> projects = byId(load(projectIds, ids -> projectRepository.findByTenantIdAndIdIn(tenantId, ids)), Project::getId);
+        Map<UUID, String> uploaders = new HashMap<>();
+        if (!uploaderIds.isEmpty()) {
+            for (Membership membership : membershipRepository.findWithUserByIdIn(uploaderIds)) {
+                uploaders.put(membership.getId(), membership.getUser() == null ? "Unknown" : membership.getUser().getFullName());
+            }
+        }
+        for (Document document : documents) {
+            Project project = null;
+            String relatedName = null;
+            switch (document.getEntityType()) {
+                case PROJECT -> {
+                    project = projects.get(document.getEntityId());
+                    relatedName = project == null ? null : project.getName();
+                }
+                case CONTRACT -> {
+                    Contract contract = contracts.get(document.getEntityId());
+                    if (contract != null) {
+                        project = projects.get(contract.getProjectId());
+                        relatedName = contract.getContractNumber();
+                    }
+                }
+                case SITE -> {
+                    Site site = sites.get(document.getEntityId());
+                    if (site != null) {
+                        project = projects.get(site.getProjectId());
+                        relatedName = siteLabel(site);
+                    }
+                }
+                case SITE_REPORT -> {
+                    DailySiteReport report = reports.get(document.getEntityId());
+                    Site site = report == null ? null : sites.get(report.getSiteId());
+                    if (site != null) {
+                        project = projects.get(site.getProjectId());
+                    }
+                    if (report != null) {
+                        relatedName = site == null
+                                ? report.getReportDate().toString()
+                                : site.getSiteCode() + " · " + report.getReportDate();
+                    }
+                }
+                default -> {
+                }
+            }
+            mapped.put(document.getId(), toResponse(
+                    document,
+                    uploaders.getOrDefault(document.getUploadedByMembershipId(), "Unknown"),
+                    project == null ? null : project.getId(),
+                    project == null ? null : project.getName(),
+                    project == null ? null : project.getProjectNumber(),
+                    relatedName
+            ));
+        }
+        return mapped;
+    }
+
+    private Set<DocumentEntityType> libraryTypes(String entityTypeValue) {
+        if (entityTypeValue == null || entityTypeValue.isBlank()) {
+            return EnumSet.copyOf(DocumentParentAccess.IMPLEMENTED);
+        }
+        DocumentEntityType entityType = parseEntityType(entityTypeValue);
+        if (!DocumentParentAccess.IMPLEMENTED.contains(entityType)) {
+            throw ApiException.badRequest("ENTITY_TYPE_UNAVAILABLE", "Documents cannot be attached to that record yet");
+        }
+        return EnumSet.of(entityType);
+    }
+
+    private Sort librarySort(String sort) {
+        String value = sort == null || sort.isBlank() ? "newest" : sort.trim().toLowerCase();
+        if ("oldest".equals(value)) {
+            return Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));
+        }
+        if ("newest".equals(value)) {
+            return Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+        }
+        throw ApiException.badRequest("VALIDATION_ERROR", "Choose newest or oldest sort order");
+    }
+
+    private String uploaderName(UUID membershipId) {
+        return membershipRepository.findWithUserAndRole(membershipId)
+                .map(Membership::getUser)
+                .map(user -> user.getFullName())
+                .orElse("Unknown");
+    }
+
+    private String siteLabel(Site site) {
+        return site.getSiteCode() + " · " + site.getName();
+    }
+
+    private <T> List<T> load(Set<UUID> ids, Function<Collection<UUID>, List<T>> loader) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return loader.apply(ids);
+    }
+
+    private <T> Map<UUID, T> byId(List<T> items, Function<T, UUID> id) {
+        return items.stream().collect(Collectors.toMap(id, Function.identity()));
     }
 
     private byte[] readLimited(MultipartFile file) {

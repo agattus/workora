@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { formatFileSize, isAllowedDocument, scanStatusLabel } from './documentDisplay'
+import { entityHref, entityTypeLabel, fileTypeLabel, formatFileSize, isAllowedDocument, scanStatusLabel } from './documentDisplay'
 
 describe('document display', () => {
   it('never labels an unscanned file as clean', () => {
     expect(scanStatusLabel('NOT_SCANNED')).toBe('Not scanned')
     expect(scanStatusLabel('CLEAN')).toBe('Clean')
+  })
+
+  it('labels implemented entity types and routes to existing detail pages', () => {
+    expect(entityTypeLabel('SITE_REPORT')).toBe('Site report')
+    expect(entityHref('PROJECT', 'p1')).toBe('/app/projects/p1')
+    expect(entityHref('CONTRACT', 'c1')).toBe('/app/contracts/c1')
+    expect(entityHref('SITE', 's1')).toBe('/app/sites/s1')
+    expect(entityHref('SITE_REPORT', 'r1')).toBe('/app/daily-reports/r1')
+    expect(fileTypeLabel('award.pdf', 'application/pdf')).toBe('PDF')
   })
 
   it('rejects unsupported types and oversized files before upload', () => {

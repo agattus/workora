@@ -226,6 +226,10 @@ export interface DocumentRecord {
   status: string
   scanStatus: string
   versionNumber: number
+  projectId?: string | null
+  projectName?: string | null
+  projectNumber?: string | null
+  relatedName?: string | null
 }
 
 export interface DocumentConfig {
