@@ -30,6 +30,14 @@ public interface SiteRepository extends JpaRepository<Site, UUID> {
     boolean existsByProjectIdAndSiteCodeIgnoreCase(UUID projectId, String siteCode);
 
     @Query("""
+            select s.id from Site s
+            where s.tenantId = :tenantId and s.projectId = :projectId
+            order by s.id
+            """)
+    List<UUID> findIdsByTenantIdAndProjectIdOrderById(
+            @Param("tenantId") UUID tenantId, @Param("projectId") UUID projectId);
+
+    @Query("""
             select s from Site s
             where s.tenantId = :tenantId
               and (:projectId is null or s.projectId = :projectId)

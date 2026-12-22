@@ -32,8 +32,8 @@ public class SiteAccess {
         return projectAccess.requireProject(projectId);
     }
 
-    public Project requireOpenProject(UUID projectId) {
-        Project project = requireAccessibleProject(projectId);
+    public Project requireLockedOpenProject(UUID projectId) {
+        Project project = projectAccess.requireLockedProject(projectId);
         if (!OPEN_PROJECTS.contains(project.getStatus())) {
             throw ApiException.conflict("PROJECT_NOT_OPEN", "New sites can only be added on an open project");
         }

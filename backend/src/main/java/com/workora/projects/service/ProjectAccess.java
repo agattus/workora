@@ -18,12 +18,14 @@ public class ProjectAccess {
     private final ProjectRepository projectRepository;
     private final ProjectMemberRepository projectMemberRepository;
     private final MembershipRepository membershipRepository;
+    private final ProjectRowLockGate projectRowLockGate;
 
     public ProjectAccess(ProjectRepository projectRepository, ProjectMemberRepository projectMemberRepository,
-                         MembershipRepository membershipRepository) {
+                         MembershipRepository membershipRepository, ProjectRowLockGate projectRowLockGate) {
         this.projectRepository = projectRepository;
         this.projectMemberRepository = projectMemberRepository;
         this.membershipRepository = membershipRepository;
+        this.projectRowLockGate = projectRowLockGate;
     }
 
     public boolean seesAllProjects() {
@@ -44,6 +46,19 @@ public class ProjectAccess {
             throw ApiException.notFound("Project not found");
         }
         return project;
+    }
+
+    /**
+     * Authorize the caller, then lock the project row.
+     * Callers that later lock sites must take this lock first so the global order
+     * stays project → site (by id) → current assignment.
+     */
+    public Project requireLockedProject(UUID projectId) {
+        Project project = requireProject(projectId);
+        Project locked = projectRepository.lockByIdAndTenantId(project.getId(), project.getTenantId())
+                .orElseThrow(() -> ApiException.notFound("Project not found"));
+        projectRowLockGate.afterAcquired(locked.getId());
+        return locked;
     }
 
     public boolean canAccess(Project project) {
