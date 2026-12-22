@@ -7,6 +7,7 @@ import { ApiClientError, apiFetch, apiFetchPage } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import type { Member, SiteRecord } from '../../lib/types'
 import { DocumentPanel } from '../documents/DocumentPanel'
+import { SiteAttendanceCard } from '../attendance/SiteAttendanceCard'
 import { SiteDailyReportsCard } from '../reports/SiteDailyReportsCard'
 import { ErrorText, Notice } from '../operations/fields'
 import { siteSchema } from '../operations/schemas'
@@ -118,6 +119,9 @@ export function SiteDetailPage() {
           <DocumentPanel entityType="SITE" entityId={record.id} />
         </Card>
       )}
+      <Card className="p-4">
+        <SiteAttendanceCard site={record} />
+      </Card>
       <Card className="p-4">
         <SiteDailyReportsCard site={record} />
       </Card>

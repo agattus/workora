@@ -11,6 +11,7 @@ describe('navigation', () => {
       'Workforce',
       'Sites',
       'Daily reports',
+      'Attendance',
       'Inventory',
       'Procurement',
       'Finance',
@@ -40,6 +41,8 @@ describe('navigation', () => {
     expect(primaryNav.find((item) => item.label === 'Sites')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Daily reports')?.permission).toBe('reports:read')
     expect(primaryNav.find((item) => item.label === 'Daily reports')?.comingSoon).toBeUndefined()
+    expect(primaryNav.find((item) => item.label === 'Attendance')?.permission).toBe('attendance:read')
+    expect(primaryNav.find((item) => item.label === 'Attendance')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Workforce')?.permission).toBe('workforce:read')
     expect(primaryNav.find((item) => item.label === 'Workforce')?.comingSoon).toBeUndefined()
     expect(primaryNav.find((item) => item.label === 'Documents')?.permission).toBe('documents:read')

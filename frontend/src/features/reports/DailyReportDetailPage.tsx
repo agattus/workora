@@ -12,6 +12,7 @@ import { DocumentPanel } from '../documents/DocumentPanel'
 import { formatShortDate } from '../operations/contractDates'
 import { ErrorText, Field, Notice } from '../operations/fields'
 import { dailyReportSchema } from '../operations/schemas'
+import { AttendanceSummaryCard } from '../attendance/AttendanceSummaryCard'
 import { DailyReportForm, emptyDailyReportForm, type DailyReportFormValue } from './DailyReportForm'
 import { countValue, reportStatusLabel } from './reportDisplay'
 
@@ -216,8 +217,28 @@ export function DailyReportDetailPage() {
           {record.issues && <p className="text-sm text-slate-700">Issues: {record.issues}</p>}
           {record.safetyNotes && <p className="text-sm text-slate-700">Safety: {record.safetyNotes}</p>}
           <p className="text-sm text-slate-600">
-            Workforce {record.labourCount ?? '—'} · Supervisory {record.staffCount ?? '—'} · Visitors {record.visitorCount ?? '—'}
+            Manual headcount {record.labourCount ?? '—'} · Supervisory {record.staffCount ?? '—'} · Visitors {record.visitorCount ?? '—'}
           </p>
+        </Card>
+      )}
+      {record.attendanceSummary ? (
+        <Card className="space-y-3 p-4">
+          <div>
+            <h2 className="font-medium">Named attendance</h2>
+            <p className="text-sm text-slate-600">
+              Source of truth for named workers. It does not overwrite the manual headcount above.
+            </p>
+          </div>
+          <AttendanceSummaryCard summary={record.attendanceSummary} labourCount={record.labourCount} />
+          <Link className="text-sm text-brand-blue" to={`/app/attendance/${record.attendanceSummary.attendanceSheetId}`}>
+            Open attendance sheet
+          </Link>
+        </Card>
+      ) : (
+        <Card className="space-y-2 p-4">
+          <h2 className="font-medium">Named attendance</h2>
+          <p className="text-sm text-slate-600">No named attendance sheet for this date yet. Manual headcount stays as entered.</p>
+          <Link className="text-sm text-brand-blue" to={`/app/sites/${record.siteId}`}>Open site attendance</Link>
         </Card>
       )}
       {canReview && record.status === 'SUBMITTED' && (
